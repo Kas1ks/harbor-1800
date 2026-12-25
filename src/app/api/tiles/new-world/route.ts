@@ -3,15 +3,20 @@ import path from "path";
 import { GOODS, NEW_WORLD_GOODS } from "@/game/data";
 import { normalizeCardName, suggestUniqueName } from "@/game/cardTable";
 import type { NewWorldDef } from "@/game/types";
+import { deckAccessResponse } from "@/lib/deckAccess";
 
 const FILE = path.join(process.cwd(), "src/game/new-world-tiles.json");
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = deckAccessResponse(request);
+  if (denied) return denied;
   const raw = await readFile(FILE, "utf8");
   return Response.json(JSON.parse(raw), { headers: { "cache-control": "private, no-store" } });
 }
 
 export async function PUT(request: Request) {
+  const denied = deckAccessResponse(request);
+  if (denied) return denied;
   const body = await request.json();
   if (!Array.isArray(body) || body.length === 0) {
     return Response.json({ error: "Нужен список островов Нового Света" }, { status: 400 });

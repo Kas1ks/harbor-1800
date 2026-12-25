@@ -77,7 +77,7 @@ export default function HomePage() {
           <button onClick={join}>Войти</button>
         </div>
         {error && <p className="error">{error}</p>}
-        <p style={{ marginTop: 16 }}><a href="/cards">Колода зелёных и синих</a> · <a href="/cards/advanced">Колода красных, фиолетовых и бирюзовых</a> · <a href="/cards/new-world">Колода жителей Нового Света</a> · <a href="/tiles">Острова Старого и Нового Света</a> · <a href="/objectives">Колода заданий</a> · <a href="/icons">Иконки</a></p>
+        <p style={{ marginTop: 16 }}><a href="/icons">Иконки</a></p>
       </section>
     </main>
   );

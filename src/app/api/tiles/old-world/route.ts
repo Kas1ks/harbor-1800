@@ -4,10 +4,13 @@ import { oldWorldBonusText } from "@/game/data";
 import { normalizeCardName, suggestUniqueName } from "@/game/cardTable";
 import { isAllowedOldWorldBonus, oldWorldBonusId } from "@/game/tileTable";
 import type { OldWorldDef } from "@/game/types";
+import { deckAccessResponse } from "@/lib/deckAccess";
 
 const FILE = path.join(process.cwd(), "src/game/old-world-tiles.json");
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = deckAccessResponse(request);
+  if (denied) return denied;
   const raw = await readFile(FILE, "utf8");
   const tiles = (JSON.parse(raw) as Omit<OldWorldDef, "bonusText">[]).map((tile) => ({
     ...tile,
@@ -17,6 +20,8 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  const denied = deckAccessResponse(request);
+  if (denied) return denied;
   const body = await request.json();
   if (!Array.isArray(body) || body.length === 0) {
     return Response.json({ error: "Нужен список островов Старого Света" }, { status: 400 });
