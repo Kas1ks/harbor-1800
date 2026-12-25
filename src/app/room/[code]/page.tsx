@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { CARD_BY_ID, GOOD_NAME, INDUSTRIES, INDUSTRY_BY_ID, OBJECTIVE_BY_ID, OLD_WORLD_BY_ID, NEW_WORLD_BY_ID, SHIPS, SHIPYARD_BY_ID, SHIP_BY_ID, SHIPYARDS } from "@/game/data";
-import type { GameAction, GameState, PlayerState } from "@/game/types";
-import { TIER_LABEL } from "@/game/types";
+import { ActionBar } from "@/components/table/ActionBar";
+import { CardCost, Hand } from "@/components/table/Hand";
+import { IslandBoard } from "@/components/table/IslandBoard";
+import { Market } from "@/components/table/Market";
+import { SupplyBoard } from "@/components/table/SupplyBoard";
+import { CARD_BY_ID, GOODS, OBJECTIVE_BY_ID, OLD_WORLD_BY_ID, NEW_WORLD_BY_ID } from "@/game/data";
+import { GoodIcons, IconLegend, TierIcon, TokenIcon } from "@/game/icons";
+import type { GameAction, GameState } from "@/game/types";
+import { TIERS } from "@/game/types";
 
 export default function RoomPage() {
   const params = useParams<{ code: string }>();
@@ -52,8 +58,7 @@ export default function RoomPage() {
 
   const me = state?.players.find((p) => p.seat === seat) ?? null;
   const myTurn = state?.phase === "playing" && state.current === seat;
-
-  const market = useMemo(() => INDUSTRIES.filter((item) => (state?.supply.industries[item.id] ?? 0) > 0), [state]);
+  const selectedCell = me?.cells.find((item) => item.id === cell) ?? null;
 
   function act(action: GameAction) {
     return send({ type: "action", action });
@@ -111,33 +116,24 @@ export default function RoomPage() {
             <div className="log">{state.log.slice().reverse().map((line, i) => <div key={i}>{line}</div>)}</div>
           </aside>
           <section className="panel">
-            <PlayerBoard player={me} selectedCell={cell} onCell={setCell} />
-            <p>Золото: {me.gold}. Торговля и исследование считаются на кораблях.</p>
+            <IslandBoard player={me} selectedCell={cell} onCell={setCell} />
             <div className="row">
-              {(["farmer", "worker", "artisan", "engineer", "investor"] as const).map((tier) => (
-                <span key={tier}>{TIER_LABEL[tier]}: {me.home[tier]} дома / {me.exhausted[tier]} устали</span>
+              <span className="stat"><TokenIcon kind="gold" /> {me.gold}</span>
+              <span className="stat"><TokenIcon kind="trade" /> на кораблях</span>
+              <span className="stat"><TokenIcon kind="explore" /> на кораблях</span>
+            </div>
+            <div className="row">
+              {TIERS.map((tier) => (
+                <span className="stat" key={tier}><TierIcon tier={tier} /> {me.home[tier]} / {me.exhausted[tier]}</span>
               ))}
             </div>
-            <h3>Рука</h3>
-            <div className="cards">
-              {me.hand.map((id) => {
-                const card = CARD_BY_ID[id];
-                if (!card) return <div className="card" key={id}>Скрытая карта</div>;
-                return (
-                  <button key={id} className={`card ${selected === id ? "selected" : ""}`} onClick={() => setSelected(id)}>
-                    <b>{card.name}</b>
-                    <div>{card.points} очк.</div>
-                    <div>{card.costGoods.map((g) => GOOD_NAME[g]).join(", ")}</div>
-                    <div>{card.effectText}</div>
-                  </button>
-                );
-              })}
-            </div>
+            <Hand cards={me.hand} selected={selected} onSelect={setSelected} />
             <h3>Сыгранные карты</h3>
             <div className="cards">
               {me.played.map((card) => (
                 <div className="card" key={card.uid}>
                   <b>{CARD_BY_ID[card.defId]?.name ?? "Бонус"}</b>
+                  {CARD_BY_ID[card.defId] && <CardCost card={CARD_BY_ID[card.defId]} />}
                   <div>{card.activated ? "активирована" : "можно активировать"}</div>
                   {!card.activated && myTurn && <button onClick={() => {
                     const effect = CARD_BY_ID[card.defId]?.effect;
@@ -148,47 +144,27 @@ export default function RoomPage() {
             </div>
             <h3>Острова</h3>
             <p>Старый Свет: {me.oldWorld.map((id) => OLD_WORLD_BY_ID[id]?.name).join(", ") || "нет"}</p>
-            <p>Новый Свет: {me.newWorld.map((id) => `${NEW_WORLD_BY_ID[id]?.name} (${NEW_WORLD_BY_ID[id]?.goods.map((g) => GOOD_NAME[g]).join(", ")})`).join("; ") || "нет"}</p>
+            <p>Новый Свет: {me.newWorld.length === 0 ? "нет" : me.newWorld.map((id) => (
+              <span className="stat" key={id}>{NEW_WORLD_BY_ID[id]?.name} <GoodIcons goods={NEW_WORLD_BY_ID[id]?.goods ?? []} /></span>
+            ))}</p>
             <p>Экспедиции: {me.expeditions.length}</p>
-            <div className="row">
-              <button disabled={!myTurn || !selected} onClick={() => act({ type: "play", cardUid: selected, pay: {} })}>Разыграть карту</button>
-              <button disabled={!myTurn || !selected} onClick={() => act({ type: "swap", cardUids: [selected] })}>Обменять карту</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["farmer"], pay: {} })}>Нанять фермера</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["worker"], pay: {} })}>Нанять рабочего</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["artisan"], pay: {} })}>Нанять ремесленника</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["engineer"], pay: {} })}>Нанять инженера</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["investor"], pay: {} })}>Нанять инвестора</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "farmer", from: "home" }], pay: {} })}>Фермер → рабочий</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "worker", from: "home" }], pay: {} })}>Рабочий → ремесленник</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "artisan", from: "home" }], pay: {} })}>Ремесленник → инженер</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "engineer", from: "home" }], pay: {} })}>Инженер → инвестор</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "oldWorld", pay: {} })}>Старый Свет</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "newWorld" })}>Новый Свет</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "expedition" })}>Экспедиция</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "festival" })}>Праздник</button>
-            </div>
-            <h3>Стройка</h3>
-            <p>Сначала выберите клетку на острове, затем жетон.</p>
-            <div className="row">
-              {market.map((item) => (
-                <button key={item.id} disabled={!myTurn || !cell} onClick={() => act({ type: "expandIndustry", industryId: item.id, cellId: cell, pay: {} })}>
-                  {item.name}: {item.cost.map((g) => GOOD_NAME[g]).join(", ") || "бесплатно"}
-                </button>
-              ))}
-            </div>
-            <div className="row" style={{ marginTop: 8 }}>
-              {SHIPYARDS.map((yard) => (
-                <button key={yard.id} disabled={!myTurn || !cell} onClick={() => act({ type: "expandShipyard", shipyardId: yard.id, cellId: cell, pay: {} })}>{yard.name}</button>
-              ))}
-              {SHIPS.map((ship) => (
-                <button key={ship.id} disabled={!myTurn || !cell} onClick={() => act({ type: "expandShips", ships: [{ shipId: ship.id, cellId: cell }], pay: {} })}>{ship.name}</button>
-              ))}
-            </div>
-            <div className="row">
-              {state.objectives.filter((id) => OBJECTIVE_BY_ID[id].effect && OBJECTIVE_BY_ID[id].kind.type !== "exploreAsTrade").map((id) => (
-                <button key={id} disabled={!myTurn} onClick={() => act({ type: "objective", objectiveId: id, cardUid: selected || undefined })}>{OBJECTIVE_BY_ID[id].name}</button>
-              ))}
-            </div>
+            <ActionBar myTurn={!!myTurn} selected={selected} objectives={state.objectives} onAct={act} />
+            <Market
+              supply={state.supply}
+              selectedKind={selectedCell?.kind ?? null}
+              canBuild={!!myTurn && !!cell}
+              onIndustry={(industryId) => act({ type: "expandIndustry", industryId, cellId: cell, pay: {} })}
+              onShipyard={(shipyardId) => act({ type: "expandShipyard", shipyardId, cellId: cell, pay: {} })}
+              onShip={(shipId) => act({ type: "expandShips", ships: [{ shipId, cellId: cell }], pay: {} })}
+            />
+            <SupplyBoard
+              supply={state.supply}
+              decks={state.decks}
+              oldWorldDeck={state.oldWorldDeck}
+              newWorldDeck={state.newWorldDeck}
+            />
+            <h3>Иконки</h3>
+            <IconLegend goods={GOODS} />
             <h3>Соперники</h3>
             {state.players.filter((p) => p.seat !== seat).map((p) => (
               <p key={p.seat}>{p.name}: рука {p.hand.length}, сыграно {p.played.length}, золото {p.gold}, построек {p.tiles.length}</p>
@@ -203,22 +179,5 @@ export default function RoomPage() {
         </div>
       )}
     </main>
-  );
-}
-
-function PlayerBoard({ player, selectedCell, onCell }: { player: PlayerState; selectedCell: string; onCell: (id: string) => void }) {
-  return (
-    <div className="island">
-      {player.cells.map((item) => {
-        const tile = player.tiles.find((t) => t.uid === item.tileUid);
-        const kindLabel = item.kind === "sea" ? "море" : item.kind === "coast" ? "берег" : "суша";
-        const label = tile ? (INDUSTRY_BY_ID[tile.defId]?.name ?? SHIPYARD_BY_ID[tile.defId]?.name ?? SHIP_BY_ID[tile.defId]?.name ?? tile.defId) : kindLabel;
-        return (
-          <div key={item.id} className={`cell ${item.kind} ${selectedCell === item.id ? "selected" : ""}`}>
-            <button onClick={() => onCell(item.id)}>{label}</button>
-          </div>
-        );
-      })}
-    </div>
   );
 }
