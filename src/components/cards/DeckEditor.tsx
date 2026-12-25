@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { ResidentCard } from "@/components/table/ResidentCard";
 import { cardToRow, duplicateNameHint, effectOptions, rowToCard, type CardTableRow, type TableDeck } from "@/game/cardTable";
 import type { CardDef } from "@/game/types";
@@ -75,9 +76,9 @@ export function DeckEditor({
     <main className="wrap cards-editor">
       <section className="panel">
         <p className="muted-ink">
-          <a href="/">На стол</a>
+          <Link href="/">На стол</Link>
           {links.map((link) => (
-            <span key={link.href}> · <a href={link.href}>{link.label}</a></span>
+            <span key={link.href}> · <Link href={link.href}>{link.label}</Link></span>
           ))}
         </p>
         <h1>{title}</h1>

@@ -44,7 +44,7 @@ export function PayDialog({
   const [pay, setPay] = useState<PayChoice>({ manual: true, produce: [], recalls: [], trades: [] });
   const preview = need ? previewPayment(state, seat, need, pay) : null;
   const shown = preview?.player ?? player;
-  const left = need ? goodsLeft(need, player, pay) : {};
+  const left = useMemo(() => (need ? goodsLeft(need, player, pay) : {}), [need, player, pay]);
   const check = need ? planPayment(state, seat, need, pay) : { ok: false as const, error: "Нет оплаты" };
   const neededGoods = new Set(need?.goods ?? []);
   const industries = shown.tiles

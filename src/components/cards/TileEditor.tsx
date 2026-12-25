@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   OLD_WORLD_BONUSES,
   duplicateBonusHint,
@@ -96,11 +97,11 @@ export function TileEditor() {
     <main className="wrap cards-editor">
       <section className="panel">
         <p className="muted-ink">
-          <a href="/">На стол</a>
-          <span> · <a href="/cards">Колода зелёных и синих</a></span>
-          <span> · <a href="/cards/advanced">Колода красных, фиолетовых и бирюзовых</a></span>
-          <span> · <a href="/cards/new-world">Колода жителей Нового Света</a></span>
-          <span> · <a href="/objectives">Колода заданий</a></span>
+          <Link href="/">На стол</Link>
+          <span> · <Link href="/cards">Колода зелёных и синих</Link></span>
+          <span> · <Link href="/cards/advanced">Колода красных, фиолетовых и бирюзовых</Link></span>
+          <span> · <Link href="/cards/new-world">Колода жителей Нового Света</Link></span>
+          <span> · <Link href="/objectives">Колода заданий</Link></span>
         </p>
         <h1>Острова Старого и Нового Света</h1>
         <p>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { objectiveText } from "@/game/data";
 import {
   OBJECTIVE_KINDS,
@@ -58,11 +59,11 @@ export function ObjectiveEditor() {
     <main className="wrap cards-editor">
       <section className="panel">
         <p className="muted-ink">
-          <a href="/">На стол</a>
-          <span> · <a href="/cards">Колода зелёных и синих</a></span>
-          <span> · <a href="/cards/advanced">Колода красных, фиолетовых и бирюзовых</a></span>
-          <span> · <a href="/cards/new-world">Колода жителей Нового Света</a></span>
-          <span> · <a href="/tiles">Острова Старого и Нового Света</a></span>
+          <Link href="/">На стол</Link>
+          <span> · <Link href="/cards">Колода зелёных и синих</Link></span>
+          <span> · <Link href="/cards/advanced">Колода красных, фиолетовых и бирюзовых</Link></span>
+          <span> · <Link href="/cards/new-world">Колода жителей Нового Света</Link></span>
+          <span> · <Link href="/tiles">Острова Старого и Нового Света</Link></span>
         </p>
         <h1>Колода заданий</h1>
         <p>
