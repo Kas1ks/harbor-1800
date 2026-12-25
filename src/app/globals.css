@@ -127,11 +127,23 @@ button .stat { color: inherit; }
   background: #0e282e;
   border: 1px solid #2d555c;
   border-radius: 12px;
-  padding: 8px 12px;
+  padding: 6px 10px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.table-top-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   flex: 0 0 auto;
 }
-.table-title { margin: 0; font-size: 20px; }
-.objective-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.table-top-line .muted { margin: 0; }
+.table-title { margin: 0; font-size: 16px; }
+.table-turn { white-space: nowrap; }
+.objective-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 0; flex: 1 1 auto; }
 .objective-chip {
   background: #173f47;
   color: var(--paper);
@@ -150,17 +162,25 @@ button .stat { color: inherit; }
   min-height: 0;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 188px 196px;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) 196px;
+  grid-template-rows: auto minmax(188px, 1fr) minmax(248px, 1.12fr) auto;
   grid-template-areas:
-    "rivals rivals rivals"
-    "market supply log"
-    "player player log"
-    "hand hand hand";
+    "rivals rivals"
+    "field log"
+    "seat log"
+    "hand hand";
   gap: 6px;
 }
 .table-desktop.log-collapsed {
-  grid-template-columns: minmax(0, 1fr) 188px 118px;
+  grid-template-columns: minmax(0, 1fr) 52px;
+}
+.table-common {
+  grid-area: field;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(168px, 200px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 6px;
 }
 .rival-strip {
   grid-area: rivals;
@@ -256,25 +276,47 @@ button .stat { color: inherit; }
   background: repeating-linear-gradient(135deg, #1d4a54, #1d4a54 4px, #163840 4px, #163840 8px);
   border: 1px solid #0e282e;
 }
-.table-field, .table-supply, .table-player, .table-log, .table-hand { min-height: 0; }
-.table-field { grid-area: market; overflow: auto; padding: 8px 10px; }
-.table-supply { grid-area: supply; overflow: auto; padding: 8px 10px; }
+.table-field, .table-supply, .table-player, .table-log, .table-hand, .table-common { min-height: 0; }
+.table-field { grid-column: 2; grid-row: 1; overflow: auto; padding: 8px 10px; }
+.table-supply { grid-column: 1; grid-row: 1; overflow: auto; padding: 8px 10px; }
 .table-player {
-  grid-area: player;
+  grid-area: seat;
   overflow: auto;
   padding: 8px 10px;
   display: grid;
-  grid-template-columns: minmax(280px, 1.15fr) minmax(240px, 0.85fr);
+  grid-template-columns: minmax(320px, 1.35fr) minmax(220px, 0.75fr);
   gap: 10px;
-  align-items: start;
+  align-items: stretch;
 }
-.player-island, .player-side { min-width: 0; }
+.player-island, .player-side { min-width: 0; min-height: 0; }
+.player-island {
+  display: flex;
+  flex-direction: column;
+}
+.player-island .island {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+.player-side { overflow: auto; }
 .table-log { grid-area: log; overflow: auto; display: flex; flex-direction: column; padding: 8px 10px; }
 .table-log .log { max-height: none; flex: 1; min-height: 0; }
 .table-desktop.log-collapsed .log { display: none; }
+.table-desktop.log-collapsed .table-log {
+  padding: 6px 4px;
+  overflow: hidden;
+}
+.table-desktop.log-collapsed .table-log h2 { display: none; }
+.table-desktop.log-collapsed .log-head { flex: 1; }
+.table-desktop.log-collapsed .log-toggle {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  height: 100%;
+  padding: 10px 4px;
+}
 .mobile-build-hint { display: none; }
 .table-tabs { display: none; }
-.table-hand { grid-area: hand; padding: 8px 10px; overflow: auto; }
+.table-hand { grid-area: hand; padding: 6px 8px; overflow: auto; }
 .log-head { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .log-toggle { padding: 4px 8px; font-size: 12px; width: 100%; }
 .table-desktop.log-collapsed .log-head { flex-direction: column; align-items: stretch; }
@@ -302,11 +344,12 @@ button .stat { color: inherit; }
 .table-field .market-stack.empty { opacity: 0.45; }
 .table-field .market-stack.dim { opacity: 0.38; }
 .table-field .row { gap: 3px; }
-.table-player .island { gap: 4px; }
+.table-player .island { gap: 6px; }
 .table-player .island-mat { padding: 8px; }
-.table-player .island-row { grid-template-columns: 44px 1fr; }
-.table-player .island-cells { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+.table-player .island-row { grid-template-columns: 48px 1fr; min-height: 0; }
+.table-player .island-cells { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); min-height: 0; }
 .table-player .cell { min-height: 68px; padding: 4px; font-size: 11px; }
+.table-player .island-cells .cell { min-height: 0; }
 .table-player .island .icon { width: 24px; height: 24px; }
 .table-hand .cards { max-height: 78px; }
 .table-hand .card { min-width: 108px; max-width: 132px; padding: 5px; font-size: 11px; }
@@ -340,8 +383,22 @@ button .stat { color: inherit; }
     gap: 6px;
     padding-bottom: 0;
   }
+  .table-common {
+    display: contents;
+    grid-area: auto;
+  }
+  .table-field,
+  .table-supply {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .table-top {
+    display: block;
+    padding: 6px 8px;
+  }
+  .table-top-line { display: flex; flex-wrap: wrap; }
   .table-top .table-title { display: none; }
-  .objective-row { flex-wrap: wrap; }
+  .objective-row { flex-wrap: wrap; margin-top: 6px; }
   .objective-chip { max-width: 100%; }
   .table-desktop.tab-island .rival-strip,
   .table-desktop.tab-island .table-field,
@@ -388,6 +445,10 @@ button .stat { color: inherit; }
   }
   .player-side { order: -1; }
   .player-stock { margin: 0; }
+  .player-island .island {
+    flex: none;
+    grid-template-rows: none;
+  }
   .table-player .island-cells,
   .rival-view .island-cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .table-player .cell, .rival-view .cell { min-height: 70px; font-size: 10px; padding: 4px; }
@@ -430,6 +491,12 @@ button .stat { color: inherit; }
   .mini-cell .icon { width: 14px; height: 14px; }
   .table-log .log { max-height: none; display: block; }
   .table-desktop.log-collapsed .log { display: block; }
+  .table-desktop.log-collapsed .table-log h2 { display: block; }
+  .table-desktop.log-collapsed .log-toggle {
+    writing-mode: horizontal-tb;
+    transform: none;
+    height: auto;
+  }
   .log-toggle { display: none; }
   .table-hand {
     position: static;
