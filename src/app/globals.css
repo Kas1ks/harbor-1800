@@ -9,6 +9,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--sea); color: var(--paper); font-family: "Segoe UI", sans-serif; }
+body:has(.table-shell) { height: 100%; overflow: hidden; }
 button, input, select { font: inherit; }
 button { cursor: pointer; border: 0; background: var(--brass); color: #1b140c; padding: 8px 12px; border-radius: 8px; }
 button:disabled { opacity: 0.45; cursor: default; }
@@ -18,10 +19,14 @@ a { color: #f0d7a8; }
 .hero { background: #0e282e; border: 1px solid #2d555c; border-radius: 18px; padding: 28px; }
 .hero h1 { margin: 0 0 8px; font-size: 40px; }
 .muted { color: #d5c7ae; }
+.muted-ink { color: #6b6254; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .panel { background: var(--paper); color: var(--ink); border-radius: 14px; padding: 14px; }
 .grid { display: grid; grid-template-columns: 280px 1fr; gap: 14px; margin-top: 14px; }
-.island { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.island { display: grid; gap: 8px; }
+.island-row { display: grid; grid-template-columns: 52px 1fr; gap: 6px; align-items: stretch; }
+.island-row-label { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: #6b6254; display: flex; align-items: center; }
+.island-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 .cell { min-height: 64px; border-radius: 8px; padding: 6px; font-size: 12px; background: #e7f0ea; border: 1px solid #c9d7cf; }
 .cell.sea { background: #d5e4ea; }
 .cell.coast { background: #efe4cc; }
@@ -29,10 +34,15 @@ a { color: #f0d7a8; }
 .cell.selected { outline: 2px solid var(--brass); }
 .cell-label { display: inline-flex; gap: 4px; align-items: center; }
 .workplace { opacity: 0.85; }
+.market h3, .market h4, .supply-board h3, .table-player h2, .table-player h3, .table-log h2, .rival-standin h2, .hand h3, .action-bar h3 { margin: 0 0 8px; }
 .market h4 { margin: 10px 0 6px; }
+.market p { margin: 0 0 8px; font-size: 13px; }
+.market-stack { padding: 5px 8px; font-size: 12px; }
 .market-stack.empty { opacity: 0.45; }
+.market-stack.fit { outline: 2px solid #1d5b3a; background: #d7eadc; color: #1c2421; }
+.market-stack.dim { opacity: 0.38; }
 .remain { font-weight: 700; min-width: 1.2em; }
-.supply-board p { margin: 8px 0 0; }
+.supply-board p { margin: 8px 0 0; font-size: 13px; }
 .cards { display: flex; gap: 8px; overflow: auto; padding-bottom: 6px; }
 .card { min-width: 150px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px; color: var(--ink); }
 .card.selected { outline: 2px solid var(--brass); }
@@ -47,4 +57,136 @@ a { color: #f0d7a8; }
 .legend-item { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; background: #fffaf1; border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; }
 button .icon { width: 22px; height: 22px; }
 button .stat { color: inherit; }
-@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } .hero h1 { font-size: 30px; } }
+
+.table-shell {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  overflow: hidden;
+}
+.table-top {
+  background: #0e282e;
+  border: 1px solid #2d555c;
+  border-radius: 12px;
+  padding: 8px 12px;
+  flex: 0 0 auto;
+}
+.table-title { margin: 0; font-size: 20px; }
+.objective-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.objective-chip {
+  background: #173f47;
+  color: var(--paper);
+  border: 1px solid #2d555c;
+  padding: 4px 8px;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  max-width: 280px;
+  font-size: 13px;
+}
+.objective-chip.open { outline: 2px solid var(--brass); }
+.objective-chip span { font-size: 12px; color: #d5c7ae; font-weight: 400; }
+.table-desktop {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 188px 196px;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "rivals rivals rivals"
+    "market supply log"
+    "player player log"
+    "hand hand hand";
+  gap: 6px;
+}
+.table-desktop.log-collapsed {
+  grid-template-columns: minmax(0, 1fr) 188px 118px;
+}
+.rival-standin {
+  grid-area: rivals;
+  padding: 6px 10px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.rival-standin h2 { margin: 0; font-size: 14px; }
+.rival-standin p { margin: 0; font-size: 13px; }
+.table-field, .table-supply, .table-player, .table-log, .table-hand { min-height: 0; }
+.table-field { grid-area: market; overflow: auto; padding: 8px 10px; }
+.table-supply { grid-area: supply; overflow: auto; padding: 8px 10px; }
+.table-player {
+  grid-area: player;
+  overflow: auto;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: minmax(280px, 1.15fr) minmax(240px, 0.85fr);
+  gap: 10px;
+  align-items: start;
+}
+.player-island, .player-side { min-width: 0; }
+.table-log { grid-area: log; overflow: auto; display: flex; flex-direction: column; padding: 8px 10px; }
+.table-log .log { max-height: none; flex: 1; min-height: 0; }
+.table-hand { grid-area: hand; padding: 8px 10px; overflow: auto; }
+.log-head { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.log-toggle { padding: 4px 8px; font-size: 12px; width: 100%; }
+.table-desktop.log-collapsed .log-head { flex-direction: column; align-items: stretch; }
+.world-plaques { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.world-plaques h3 { margin: 0 0 4px; font-size: 12px; }
+.plaque-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.world-plaque {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+.player-stock { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+.table-player h2, .table-player h3, .table-field h3, .table-field h4, .table-supply h3, .table-hand h3 { font-size: 13px; margin: 0 0 4px; }
+.table-field .market h4 { margin: 4px 0 2px; }
+.table-player h3 { margin-top: 6px; }
+.table-field .market p { display: none; }
+.table-field .market .icon, .table-hand .icon, .table-player .icon, .table-supply .icon { width: 15px; height: 15px; }
+.table-field .market-stack { padding: 2px 5px; font-size: 11px; line-height: 1.15; }
+.table-field .market-stack:disabled { opacity: 1; }
+.table-field .market-stack.empty { opacity: 0.45; }
+.table-field .market-stack.dim { opacity: 0.38; }
+.table-field .row { gap: 3px; }
+.table-player .cell { min-height: 42px; padding: 3px; font-size: 11px; }
+.table-player .island { gap: 4px; }
+.table-player .island-row { grid-template-columns: 44px 1fr; }
+.table-player .island-cells { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.table-hand .cards { max-height: 78px; }
+.table-hand .card { min-width: 108px; max-width: 132px; padding: 5px; font-size: 11px; }
+.table-hand .card div:last-child { display: none; }
+.table-hand .action-bar .row { gap: 5px; }
+.table-hand button { padding: 5px 7px; font-size: 12px; }
+.table-supply p { font-size: 12px; }
+
+@media (max-width: 860px) {
+  .grid { grid-template-columns: 1fr; }
+  .hero h1 { font-size: 30px; }
+  .table-desktop,
+  .table-desktop.log-collapsed {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+    grid-template-areas:
+      "rivals"
+      "market"
+      "supply"
+      "player"
+      "log"
+      "hand";
+  }
+  .table-log .log { max-height: 180px; }
+  body:has(.table-shell) { overflow: auto; }
+  .table-shell { height: auto; overflow: visible; }
+  .world-plaques { grid-template-columns: 1fr; }
+  .table-player { grid-template-columns: 1fr; }
+}
