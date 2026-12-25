@@ -760,6 +760,10 @@ function activateCard(state: GameState, p: PlayerState, cardUid: string, choice?
     card.exploreTokens += effect.explore ?? 0;
   }
   if (effect.type === "gold") gainGold(state, p, effect.amount);
+  if (effect.type === "goldTrade") {
+    gainGold(state, p, effect.gold);
+    card.tradeTokens += effect.trade;
+  }
   if (effect.type === "expedition") {
     for (let i = 0; i < effect.count; i++) {
       const id = state.decks.expedition.shift();

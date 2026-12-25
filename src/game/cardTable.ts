@@ -48,6 +48,9 @@ const TIER_BY_LABEL = Object.fromEntries(
 export function effectOptions(deck: TableDeck): { id: BonusKind; label: string; hint: string }[] {
   return [
     { id: "gold", label: "Золото", hint: "число, например 2" },
+    ...(deck === "newWorld"
+      ? [{ id: "goldTrade" as const, label: "Золото и торговля", hint: "золото 2, торговля 3" }]
+      : []),
     { id: "cubes", label: "Жители", hint: deck === "advanced" ? "ремесленник 1, инженер 1" : "фермер 1, рабочий 1" },
     { id: "trade", label: "Торговля", hint: "число, например 1" },
     { id: "explore", label: "Исследование", hint: "число, например 1" },
@@ -140,6 +143,8 @@ function effectDetail(effect: CardEffect, deck: TableDeck): string {
   switch (effect.type) {
     case "gold":
       return String(effect.amount);
+    case "goldTrade":
+      return `золото ${effect.gold}, торговля ${effect.trade}`;
     case "cubes":
       return TIERS.filter((tier) => (effect.cubes[tier] ?? 0) > 0)
         .map((tier) => `${TIER_LABEL[tier]} ${effect.cubes[tier]}`)
@@ -190,6 +195,8 @@ function parseEffect(type: BonusKind, detail: string, deck: TableDeck): CardEffe
   switch (type) {
     case "gold":
       return { type, amount: parseCount(detail, "золото") };
+    case "goldTrade":
+      return { type, ...parseGoldTrade(detail) };
     case "cubes":
       return { type, cubes: parseCubes(detail) };
     case "trade":
@@ -230,6 +237,24 @@ function parseEffect(type: BonusKind, detail: string, deck: TableDeck): CardEffe
 
 function splitList(value: string): string[] {
   return value.split(/[,;]+/).map((item) => item.trim()).filter(Boolean);
+}
+
+function parseGoldTrade(detail: string): { gold: number; trade: number } {
+  const text = detail.trim().toLowerCase();
+  if (!text) throw new Error("Укажите золото и торговлю: золото 2, торговля 3");
+  const goldNamed = text.match(/золот[аоые]*\s*(\d+)/) ?? text.match(/(\d+)\s*золот/);
+  const tradeNamed = text.match(/торг(?:овл[яие]*)?\s*(\d+)/) ?? text.match(/(\d+)\s*торг/);
+  const gold = goldNamed ? Number(goldNamed[1]) : NaN;
+  const trade = tradeNamed ? Number(tradeNamed[1]) : NaN;
+  if (Number.isFinite(gold) && Number.isFinite(trade)) {
+    if (gold < 1 || trade < 1) throw new Error("Золото и торговля должны быть больше нуля");
+    return { gold, trade };
+  }
+  const numbers = [...text.matchAll(/\d+/g)].map((match) => Number(match[0]));
+  if (numbers.length >= 2 && numbers[0] >= 1 && numbers[1] >= 1) {
+    return { gold: numbers[0], trade: numbers[1] };
+  }
+  throw new Error("Укажите золото и торговлю: золото 2, торговля 3");
 }
 
 function parseCount(value: string, label: string): number {

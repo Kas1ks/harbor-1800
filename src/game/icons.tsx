@@ -437,6 +437,8 @@ function effectLabel(effect: CardEffect): string {
       return "Жетоны торговли или исследования";
     case "gold":
       return `Получить ${effect.amount} золота`;
+    case "goldTrade":
+      return `Получить ${effect.gold} золота и ${effect.trade} жетонов торговли`;
     case "expedition":
       return `Взять ${effect.count} карты экспедиции`;
     case "newWorld":
@@ -465,6 +467,13 @@ function bonusGlyph(effect: CardEffect) {
       );
     case "gold":
       return repeatIcons(effect.amount, (index) => <TokenIcon key={`gold-${index}`} kind="gold" />);
+    case "goldTrade":
+      return (
+        <>
+          {repeatIcons(effect.gold, (index) => <TokenIcon key={`gold-${index}`} kind="gold" />)}
+          {repeatIcons(effect.trade, (index) => <TokenIcon key={`trade-${index}`} kind="trade" />)}
+        </>
+      );
     case "expedition":
       return repeatIcons(effect.count, (index) => <ExpeditionCardIcon key={`expedition-${index}`} />);
     case "newWorld":

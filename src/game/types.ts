@@ -50,6 +50,7 @@ export type CardEffect =
   | { type: "cubes"; cubes: Partial<Record<Tier, number>> }
   | { type: "tokens"; trade?: number; explore?: number }
   | { type: "gold"; amount: number }
+  | { type: "goldTrade"; gold: number; trade: number }
   | { type: "expedition"; count: number }
   | { type: "newWorld"; goods: GoodId[] }
   | { type: "upgrade"; tiers: Tier[]; count: number }

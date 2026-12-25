@@ -140,7 +140,9 @@ export function DeckEditor({
                         effectType: e.target.value as CardTableRow["effectType"],
                         effectDetail: e.target.value === "trade" || e.target.value === "explore"
                           ? (row.effectDetail || "1")
-                          : e.target.value === "newWorld" && deck === "advanced"
+                          : e.target.value === "goldTrade"
+                            ? (row.effectDetail.includes("золот") ? row.effectDetail : "золото 1, торговля 1")
+                            : e.target.value === "newWorld" && deck === "advanced"
                             ? ""
                             : e.target.value === "expedition" && deck === "advanced"
                               ? "2"

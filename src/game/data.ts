@@ -177,6 +177,8 @@ export function effectText(effect: CardEffect): string {
       return `Жетоны: торговля ${effect.trade ?? 0}, исследование ${effect.explore ?? 0}`;
     case "gold":
       return `Получить ${effect.amount} золота`;
+    case "goldTrade":
+      return `Получить ${effect.gold} золота и ${effect.trade} жетонов торговли`;
     case "expedition":
       return `Взять ${effect.count} карты экспедиции`;
     case "newWorld":
