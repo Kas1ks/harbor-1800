@@ -6,6 +6,8 @@ import { ActionBar } from "@/components/table/ActionBar";
 import { CardCost, Hand } from "@/components/table/Hand";
 import { IslandBoard } from "@/components/table/IslandBoard";
 import { Market } from "@/components/table/Market";
+import { RivalStrip } from "@/components/table/RivalStrip";
+import { RivalView } from "@/components/table/RivalView";
 import { SupplyBoard } from "@/components/table/SupplyBoard";
 import { CARD_BY_ID, OBJECTIVE_BY_ID, OLD_WORLD_BY_ID, NEW_WORLD_BY_ID } from "@/game/data";
 import { GoodIcons, TierIcon, TokenIcon } from "@/game/icons";
@@ -29,6 +31,7 @@ export default function RoomPage() {
   const [joinName, setJoinName] = useState("Игрок");
   const [openObjective, setOpenObjective] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(true);
+  const [rivalSeat, setRivalSeat] = useState<number | null>(null);
 
   function currentSeatKey() {
     if (typeof window === "undefined") return "";
@@ -68,6 +71,8 @@ export default function RoomPage() {
   const myTurn = state?.phase === "playing" && state.current === seat;
   const selectedCell = me?.cells.find((item) => item.id === cell) ?? null;
   const inGame = !!state && state.phase !== "lobby" && !!me;
+  const rival = rivalSeat === null ? null : state?.players.find((p) => p.seat === rivalSeat) ?? null;
+  const viewingRival = !!rival && rival.seat !== seat;
 
   function act(action: GameAction) {
     return send({ type: "action", action });
@@ -137,18 +142,17 @@ export default function RoomPage() {
 
       {inGame && me && (
         <div className={`table-desktop${logOpen ? "" : " log-collapsed"}`}>
-          <div className="rival-standin panel">
-            <h2>Соперники</h2>
-            {state.players.filter((p) => p.seat !== seat).map((p) => (
-              <p key={p.seat}>{p.name}: рука {p.hand.length}, сыграно {p.played.length}, золото {p.gold}, построек {p.tiles.length}</p>
-            ))}
-          </div>
+          <RivalStrip
+            players={state.players.filter((p) => p.seat !== seat)}
+            current={state.current}
+            onOpen={setRivalSeat}
+          />
 
           <section className="table-field panel">
             <Market
               supply={state.supply}
               selectedKind={selectedCell?.kind ?? null}
-              canBuild={!!myTurn && !!cell}
+              canBuild={!!myTurn && !!cell && !viewingRival}
               onIndustry={(industryId) => act({ type: "expandIndustry", industryId, cellId: cell, pay: {} })}
               onShipyard={(shipyardId) => act({ type: "expandShipyard", shipyardId, cellId: cell, pay: {} })}
               onShip={(shipId) => act({ type: "expandShips", ships: [{ shipId, cellId: cell }], pay: {} })}
@@ -242,6 +246,16 @@ export default function RoomPage() {
             <Hand cards={me.hand} selected={selected} onSelect={setSelected} />
             <ActionBar myTurn={!!myTurn} selected={selected} objectives={state.objectives} onAct={act} />
           </section>
+
+          {viewingRival && rival && (
+            <div className="rival-overlay panel">
+              <RivalView
+                player={rival}
+                theirTurn={state.current === rival.seat}
+                onClose={() => setRivalSeat(null)}
+              />
+            </div>
+          )}
         </div>
       )}
     </main>
