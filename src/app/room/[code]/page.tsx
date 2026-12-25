@@ -261,12 +261,20 @@ export default function RoomPage() {
           </section>
 
           {viewingRival && rival && (
-            <div className="rival-overlay panel">
-              <RivalView
-                player={rival}
-                theirTurn={state.current === rival.seat}
-                onClose={() => setRivalSeat(null)}
-              />
+            <div
+              className="rival-overlay"
+              onClick={() => setRivalSeat(null)}
+            >
+              <div
+                className="rival-popup panel"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <RivalView
+                  player={rival}
+                  theirTurn={state.current === rival.seat}
+                  onClose={() => setRivalSeat(null)}
+                />
+              </div>
             </div>
           )}
         </div>

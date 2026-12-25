@@ -267,17 +267,26 @@ a { color: #f0d7a8; }
 .island-tile.ghost { opacity: 0.3; box-shadow: none; }
 .island-old { background: linear-gradient(#7eafc0 0 34%, #d7c08a 34% 62%, #6d9a55 62%); }
 .island-new { background: linear-gradient(#6aa8c4 0 38%, #e0c48a 38% 58%, #3f8a62 58%); }
-.table-supply .supply-board { gap: 6px; }
+.table-supply .supply-board { gap: 3px; }
+.table-supply .supply-section { gap: 2px; }
 .table-supply .supply-residents,
 .table-supply .supply-tokens,
 .table-supply .supply-decks,
 .table-supply .supply-islands {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
 }
-.table-supply .supply-stack { max-width: none; flex: none; width: 100%; }
-.table-supply .supply-stack-name { font-size: 9px; }
+.table-supply .supply-stack { max-width: 50px; flex: 1 1 42px; width: auto; gap: 1px; }
+.table-supply .supply-stack-name { font-size: 8px; line-height: 1.05; }
+.table-supply .cube-pile,
+.table-supply .token-pile,
+.table-supply .deck-pile,
+.table-supply .island-pile {
+  transform: scale(0.72);
+  transform-origin: center bottom;
+  margin-top: -6px;
+}
 .cards { display: flex; gap: 8px; overflow: auto; padding-bottom: 6px; }
 .card { min-width: 150px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px; color: var(--ink); }
 .card.selected { outline: 2px solid var(--brass); }
@@ -342,7 +351,7 @@ button .stat { color: inherit; }
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 196px;
-  grid-template-rows: auto minmax(188px, 1fr) minmax(248px, 1.12fr) auto;
+  grid-template-rows: auto minmax(372px, 1.2fr) minmax(200px, 1fr) auto;
   grid-template-areas:
     "rivals rivals"
     "field log"
@@ -357,7 +366,7 @@ button .stat { color: inherit; }
   grid-area: field;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(168px, 200px) minmax(0, 1fr);
+  grid-template-columns: minmax(248px, 280px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   gap: 6px;
 }
@@ -373,26 +382,19 @@ button .stat { color: inherit; }
 .rival-strip-list { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; }
 .rival-chip {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
   min-width: 0;
   flex: 1 1 0;
   background: var(--card);
+  color: inherit;
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 3px 6px;
+  padding: 4px 8px;
+  text-align: left;
 }
 .rival-chip.turn { outline: 2px solid var(--brass); }
-.rival-open {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  background: transparent;
-  color: inherit;
-  padding: 0;
-  min-width: 0;
-}
-.rival-name { display: grid; gap: 1px; font-size: 12px; text-align: left; }
+.rival-name { display: inline-flex; gap: 6px; align-items: baseline; font-size: 12px; text-align: left; flex: 0 0 auto; }
 .rival-turn {
   display: inline-block;
   font-size: 10px;
@@ -404,32 +406,22 @@ button .stat { color: inherit; }
 .rival-stats { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; font-size: 11px; min-width: 0; }
 .rival-residents { display: inline-flex; gap: 3px; align-items: center; }
 .rival-strip .icon, .rival-view .icon { width: 14px; height: 14px; }
-.mini-island { display: grid; gap: 1px; }
-.mini-island-row { display: flex; gap: 1px; }
-.mini-cell {
-  width: 16px;
-  height: 13px;
-  border-radius: 2px;
-  background: #e7f0ea;
-  display: inline-flex;
+.rival-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 8px;
-  line-height: 1;
-  color: #3d4a44;
-  overflow: hidden;
-}
-.mini-cell.sea { background: #d5e4ea; }
-.mini-cell.coast { background: #efe4cc; }
-.mini-cell.filled { outline: 1px solid #b7a27a; }
-.mini-cell .icon { width: 11px; height: 11px; }
-.rival-overlay {
-  grid-column: 1 / -1;
-  grid-row: 3 / 5;
-  z-index: 4;
-  padding: 8px 10px;
+  padding: 16px;
+  background: rgba(8, 22, 26, 0.55);
   overflow: auto;
-  border-top: 2px solid var(--brass);
+}
+.rival-popup {
+  width: min(1180px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 10px 12px;
 }
 .rival-view { display: grid; gap: 8px; min-height: 0; }
 .rival-view-head { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
@@ -443,9 +435,13 @@ button .stat { color: inherit; }
 }
 .rival-view-island, .rival-view-side { min-width: 0; }
 .rival-view .island { gap: 6px; }
+.rival-view .island-mat { padding: 8px; }
 .rival-view .island-row { grid-template-columns: 48px 1fr; }
+.rival-view .island-cells { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+.rival-view .cell { min-height: 68px; padding: 4px; font-size: 11px; }
 .rival-view .icon { width: 16px; height: 16px; }
 .rival-view .island .icon { width: 26px; height: 26px; }
+.rival-view h3 { font-size: 12px; margin: 8px 0 4px; }
 .rival-view .card { min-width: 108px; max-width: 140px; padding: 5px; font-size: 11px; }
 .rival-hand-backs { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .card-back {
@@ -690,20 +686,12 @@ button .stat { color: inherit; }
   .rival-chip {
     flex: 0 0 auto;
     padding: 8px;
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-  .rival-open {
-    display: grid;
-    grid-template-columns: auto auto;
-    justify-content: start;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }
   .rival-name { white-space: nowrap; }
-  .mini-cell { width: 22px; height: 18px; }
-  .mini-cell .icon { width: 14px; height: 14px; }
   .table-log .log { max-height: none; display: block; }
   .table-desktop.log-collapsed .log { display: block; }
   .table-desktop.log-collapsed .table-log h2 { display: block; }
@@ -769,11 +757,12 @@ button .stat { color: inherit; }
     position: fixed;
     inset: 0;
     z-index: 30;
-    grid-column: auto;
-    grid-row: auto;
-    border-radius: 0;
-    overflow: auto;
     padding: 12px;
+  }
+  .rival-popup {
+    width: 100%;
+    max-height: 100%;
+    border-radius: 14px;
   }
   .rival-view-body { grid-template-columns: 1fr; }
   .rival-view .cell { min-height: 70px; padding: 4px; font-size: 11px; }
