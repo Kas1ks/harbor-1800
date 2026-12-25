@@ -1,7 +1,7 @@
 "use client";
 
-import { CardCost } from "@/components/table/Hand";
 import { IslandBoard } from "@/components/table/IslandBoard";
+import { ResidentCard } from "@/components/table/ResidentCard";
 import { fleetStrength } from "@/components/table/RivalStrip";
 import { CARD_BY_ID, NEW_WORLD_BY_ID, OLD_WORLD_BY_ID } from "@/game/data";
 import { GoodIcons, TierIcon, TokenIcon } from "@/game/icons";
@@ -75,13 +75,17 @@ export function RivalView({
           </div>
           <h3>Сыгранные карты</h3>
           <div className="cards">
-            {player.played.length === 0 ? <span className="muted-ink">нет</span> : player.played.map((card) => (
-              <div className="card" key={card.uid}>
-                <b>{CARD_BY_ID[card.defId]?.name ?? "Бонус"}</b>
-                {CARD_BY_ID[card.defId] && <CardCost card={CARD_BY_ID[card.defId]} />}
-                <div>{card.activated ? "активирована" : "не активирована"}</div>
-              </div>
-            ))}
+            {player.played.length === 0 ? <span className="muted-ink">нет</span> : player.played.map((card) => {
+              const def = CARD_BY_ID[card.defId];
+              if (!def) return <div className="card" key={card.uid}>Бонус</div>;
+              return (
+                <ResidentCard
+                  key={card.uid}
+                  card={def}
+                  footer={<div className="resident-card-state">{card.activated ? "бонус получен" : "бонус не получен"}</div>}
+                />
+              );
+            })}
           </div>
           <h3>Рука</h3>
           <div className="rival-hand-backs" aria-label={`Скрытая рука: ${player.hand.length}`}>

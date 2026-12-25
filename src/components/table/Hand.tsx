@@ -1,21 +1,9 @@
 "use client";
 
 import { CARD_BY_ID } from "@/game/data";
-import { GoodIcons, TierIcon, TokenIcons } from "@/game/icons";
-import type { CardDef, Tier } from "@/game/types";
-import { TIERS } from "@/game/types";
+import { CardCost, ResidentCard } from "@/components/table/ResidentCard";
 
-export function CardCost({ card }: { card: CardDef }) {
-  const cubes = TIERS.flatMap((tier) => Array.from({ length: card.costCubes[tier] ?? 0 }, () => tier));
-  return (
-    <div className="icons">
-      <GoodIcons goods={card.costGoods} />
-      {cubes.map((tier, index) => <TierIcon key={`${tier}-${index}`} tier={tier as Tier} />)}
-      <TokenIcons kind="trade" count={card.costTrade ?? 0} />
-      <TokenIcons kind="explore" count={card.costExplore ?? 0} />
-    </div>
-  );
-}
+export { CardCost };
 
 export function Hand({
   cards,
@@ -37,13 +25,12 @@ export function Hand({
             <button
               key={id}
               type="button"
-              className={`card ${selected === id ? "selected" : ""}`}
+              className={`card-pick ${selected === id ? "selected" : ""}`}
               onClick={() => onSelect(id)}
+              aria-pressed={selected === id}
+              aria-label={card.name}
             >
-              <b>{card.name}</b>
-              <div>{card.points} очк.</div>
-              <CardCost card={card} />
-              <div>{card.effectText}</div>
+              <ResidentCard card={card} selected={selected === id} />
             </button>
           );
         })}

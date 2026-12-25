@@ -393,6 +393,7 @@ interface Need {
   cubes: Partial<Record<Tier, number>>;
   trade: number;
   explore: number;
+  expedition?: number;
   gold: number;
 }
 
@@ -492,6 +493,7 @@ function applyPayment(state: GameState, seat: number, need: Need, choice: PayCho
   }
 
   if (need.explore) spendExplore(p, need.explore);
+  if (need.expedition) spendExplore(p, need.expedition);
   if (need.trade) spendFlexibleTrade(state, p, need.trade);
 }
 
@@ -718,6 +720,7 @@ function playCard(state: GameState, p: PlayerState, cardUid: string, pay: PayCho
     cubes: def.costCubes,
     trade: def.costTrade ?? 0,
     explore: def.costExplore ?? 0,
+    expedition: def.costExpedition ?? 0,
     gold: 0,
   }, pay, false);
   p.hand.splice(index, 1);
@@ -757,6 +760,10 @@ function activateCard(state: GameState, p: PlayerState, cardUid: string, choice?
     card.exploreTokens += effect.explore ?? 0;
   }
   if (effect.type === "gold") gainGold(state, p, effect.amount);
+  if (effect.type === "goldTrade") {
+    gainGold(state, p, effect.gold);
+    card.tradeTokens += effect.trade;
+  }
   if (effect.type === "expedition") {
     for (let i = 0; i < effect.count; i++) {
       const id = state.decks.expedition.shift();

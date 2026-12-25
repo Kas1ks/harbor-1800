@@ -1,0 +1,403 @@
+[
+  {
+    "id": "n0",
+    "deck": "newWorld",
+    "name": "Островитянин 1",
+    "points": 5,
+    "costGoods": [
+      "workClothes",
+      "watches"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "n1",
+    "deck": "newWorld",
+    "name": "Островитянин 2",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "soap"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "tuck",
+      "count": 2
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "n2",
+    "deck": "newWorld",
+    "name": "Островитянин 3",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "schnapps"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "n3",
+    "deck": "newWorld",
+    "name": "Островитянин 4",
+    "points": 5,
+    "costGoods": [
+      "bread",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "tokens",
+      "explore": 2
+    },
+    "effectText": "Жетоны: торговля 0, исследование 2"
+  },
+  {
+    "id": "n4",
+    "deck": "newWorld",
+    "name": "Островитянин 5",
+    "points": 5,
+    "costGoods": [
+      "pennyFarthing",
+      "schnapps"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "n5",
+    "deck": "newWorld",
+    "name": "Островитянин 6",
+    "points": 5,
+    "costGoods": [
+      "glasses",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "n6",
+    "deck": "newWorld",
+    "name": "Островитянин 7",
+    "points": 5,
+    "costGoods": [
+      "canned",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "n7",
+    "deck": "newWorld",
+    "name": "Островитянин 8",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "canned"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "n8",
+    "deck": "newWorld",
+    "name": "Островитянин 9",
+    "points": 5,
+    "costGoods": [
+      "carriage",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "tuck",
+      "count": 2
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "n9",
+    "deck": "newWorld",
+    "name": "Островитянин 10",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "soap"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "n10",
+    "deck": "newWorld",
+    "name": "Островитянин 11",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "bread"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "tuck",
+      "count": 3
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "n11",
+    "deck": "newWorld",
+    "name": "Островитянин 12",
+    "points": 5,
+    "costGoods": [
+      "canned",
+      "sewing"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "n12",
+    "deck": "newWorld",
+    "name": "Островитянин 13",
+    "points": 5,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 4,
+    "effect": {
+      "type": "goldTrade",
+      "gold": 2,
+      "trade": 4
+    },
+    "effectText": "Получить 2 золота и 4 жетонов торговли"
+  },
+  {
+    "id": "n13",
+    "deck": "newWorld",
+    "name": "Островитянин 14",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "beer"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "n14",
+    "deck": "newWorld",
+    "name": "Островитянин 15",
+    "points": 5,
+    "costGoods": [
+      "workClothes",
+      "advancedWeapons"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "tokens",
+      "explore": 3
+    },
+    "effectText": "Жетоны: торговля 0, исследование 3"
+  },
+  {
+    "id": "n15",
+    "deck": "newWorld",
+    "name": "Островитянин 16",
+    "points": 5,
+    "costGoods": [
+      "beer",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "newWorld",
+      "goods": [
+        "cotton",
+        "coffeeBeans",
+        "cocoa",
+        "rubber",
+        "tobacco",
+        "sugarcane"
+      ]
+    },
+    "effectText": "Один ресурс Нового Света при активации"
+  },
+  {
+    "id": "n16",
+    "deck": "newWorld",
+    "name": "Островитянин 17",
+    "points": 5,
+    "costGoods": [
+      "watches",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "tuck",
+      "count": 2
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "n17",
+    "deck": "newWorld",
+    "name": "Островитянин 18",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "sausage"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "n18",
+    "deck": "newWorld",
+    "name": "Островитянин 19",
+    "points": 5,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 4,
+    "effect": {
+      "type": "goldTrade",
+      "gold": 2,
+      "trade": 4
+    },
+    "effectText": "Получить 2 золота и 4 жетонов торговли"
+  },
+  {
+    "id": "n19",
+    "deck": "newWorld",
+    "name": "Островитянин 20",
+    "points": 5,
+    "costGoods": [
+      "soap",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "n20",
+    "deck": "newWorld",
+    "name": "Островитянин 21",
+    "points": 5,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 4,
+    "effect": {
+      "type": "goldTrade",
+      "gold": 2,
+      "trade": 4
+    },
+    "effectText": "Получить 2 золота и 4 жетонов торговли"
+  },
+  {
+    "id": "n21",
+    "deck": "newWorld",
+    "name": "Островитянин 22",
+    "points": 5,
+    "costGoods": [
+      "furCoat",
+      "sausage"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "n22",
+    "deck": "newWorld",
+    "name": "Островитянин 23",
+    "points": 5,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 4,
+    "effect": {
+      "type": "goldTrade",
+      "gold": 2,
+      "trade": 4
+    },
+    "effectText": "Получить 2 золота и 4 жетонов торговли"
+  },
+  {
+    "id": "n23",
+    "deck": "newWorld",
+    "name": "Островитянин 24",
+    "points": 5,
+    "costGoods": [
+      "gramophone",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  }
+]

@@ -14,6 +14,7 @@ export default function IconsPage() {
           <TierIcon tier="worker" />
           <TokenIcons kind="trade" count={1} />
           <TokenIcons kind="explore" count={1} />
+          <TokenIcons kind="expedition" count={1} />
         </div>
       </section>
     </main>

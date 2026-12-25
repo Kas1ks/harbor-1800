@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ActionBar } from "@/components/table/ActionBar";
-import { CardCost, Hand } from "@/components/table/Hand";
+import { Hand } from "@/components/table/Hand";
+import { ResidentCard } from "@/components/table/ResidentCard";
 import { IslandBoard } from "@/components/table/IslandBoard";
 import { Market } from "@/components/table/Market";
 import { RivalStrip } from "@/components/table/RivalStrip";
@@ -224,17 +225,25 @@ export default function RoomPage() {
               </div>
               <h3>Сыгранные карты</h3>
               <div className="cards">
-                {me.played.map((card) => (
-                  <div className="card" key={card.uid}>
-                    <b>{CARD_BY_ID[card.defId]?.name ?? "Бонус"}</b>
-                    {CARD_BY_ID[card.defId] && <CardCost card={CARD_BY_ID[card.defId]} />}
-                    <div>{card.activated ? "активирована" : "можно активировать"}</div>
-                    {!card.activated && myTurn && <button onClick={() => {
-                      const effect = CARD_BY_ID[card.defId]?.effect;
-                      act({ type: "activate", cardUid: card.uid, choice: { newWorldGood: effect?.type === "newWorld" ? effect.goods[0] : undefined, tuck: [] } });
-                    }}>Активировать</button>}
-                  </div>
-                ))}
+                {me.played.map((card) => {
+                  const def = CARD_BY_ID[card.defId];
+                  if (!def) return <div className="card" key={card.uid}>Бонус</div>;
+                  return (
+                    <ResidentCard
+                      key={card.uid}
+                      card={def}
+                      footer={(
+                        <>
+                          <div className="resident-card-state">{card.activated ? "бонус получен" : "можно получить бонус"}</div>
+                          {!card.activated && myTurn && <button onClick={() => {
+                            const effect = def.effect;
+                            act({ type: "activate", cardUid: card.uid, choice: { newWorldGood: effect?.type === "newWorld" ? effect.goods[0] : undefined, tuck: [] } });
+                          }}>Активировать</button>}
+                        </>
+                      )}
+                    />
+                  );
+                })}
               </div>
               {state.scores && (
                 <div>

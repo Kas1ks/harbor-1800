@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { GOOD_NAME } from "./data";
-import { TIER_LABEL, type Tier } from "./types";
+import { TIER_LABEL, type CardEffect, type Tier } from "./types";
 
 function Frame({ bg, label, children }: { bg: string; label: string; children: ReactNode }) {
   return (
@@ -124,7 +124,7 @@ const GOOD_ICON: Record<string, ReactNode> = {
     </Frame>
   ),
   pennyFarthing: (
-    <Frame bg="#c9d8c4" label="Пенни-фартинги">
+    <Frame bg="#c9d8c4" label="Велосипед">
       <circle cx="12" cy="18" r="7" fill="none" stroke="#2a241c" strokeWidth="1.6" />
       <circle cx="23" cy="22" r="3" fill="none" stroke="#2a241c" strokeWidth="1.6" />
       <path d="M12 18l6-8h4M18 10v8" stroke="#2f5d4a" strokeWidth="1.6" fill="none" />
@@ -190,7 +190,7 @@ const GOOD_ICON: Record<string, ReactNode> = {
     </Frame>
   ),
   furCoat: (
-    <Frame bg="#c4a882" label="Меховое пальто">
+    <Frame bg="#c4a882" label="Шуба">
       <path d="M10 9h12l3 6-3 2v9H10v-9L7 15Z" fill="#8a5a2b" />
     </Frame>
   ),
@@ -329,10 +329,10 @@ export function TierIcon({ tier }: { tier: Tier }) {
   );
 }
 
-export function TokenIcon({ kind }: { kind: "trade" | "explore" | "gold" }) {
-  const label = kind === "trade" ? "Торговля" : kind === "explore" ? "Исследование" : "Золото";
-  const fill = kind === "trade" ? "#b87333" : kind === "explore" ? "#c5cdd4" : "#e0b43a";
-  const stroke = kind === "trade" ? "#7a4a1e" : kind === "explore" ? "#6d7882" : "#9a7420";
+export function TokenIcon({ kind }: { kind: "trade" | "explore" | "expedition" | "gold" }) {
+  const label = kind === "trade" ? "Торговля" : kind === "explore" ? "Исследование" : kind === "expedition" ? "Жетон экспедиции" : "Золото";
+  const fill = kind === "trade" ? "#b87333" : kind === "explore" ? "#c5cdd4" : kind === "expedition" ? "#6d8f7a" : "#e0b43a";
+  const stroke = kind === "trade" ? "#7a4a1e" : kind === "explore" ? "#6d7882" : kind === "expedition" ? "#2f5340" : "#9a7420";
   return (
     <svg className="icon token" viewBox="0 0 32 32" role="img" aria-label={label}>
       <title>{label}</title>
@@ -340,18 +340,160 @@ export function TokenIcon({ kind }: { kind: "trade" | "explore" | "gold" }) {
       <circle cx="16" cy="16" r="8.5" fill="none" stroke={stroke} strokeWidth="1.2" />
       {kind === "trade" && <path d="M11 18h10M16 11v10" stroke="#f4efe4" strokeWidth="1.6" />}
       {kind === "explore" && <path d="M16 9l2.2 5.2 5.6.4-4.4 3.6 1.5 5.4L16 20.6 10.1 23.6l1.5-5.4-4.4-3.6 5.6-.4Z" fill="#4d5963" />}
-      {kind === "gold" && <text x="16" y="20.5" textAnchor="middle" fontSize="12" fontWeight="700" fill="#5a4310">1</text>}
+      {kind === "expedition" && <path d="M16 8v16M11 13l5-5 5 5M12 22h8" stroke="#f4efe4" strokeWidth="1.6" fill="none" />}
+      {kind === "gold" && <circle cx="16" cy="16" r="4.5" fill="#f3d27a" stroke="#9a7420" strokeWidth="1.1" />}
     </svg>
   );
 }
 
-export function TokenIcons({ kind, count }: { kind: "trade" | "explore" | "gold"; count: number }) {
+export function TokenIcons({ kind, count }: { kind: "trade" | "explore" | "expedition" | "gold"; count: number }) {
   if (count <= 0) return null;
   return (
     <span className="icons">
       {Array.from({ length: count }, (_, index) => <TokenIcon key={`${kind}-${index}`} kind={kind} />)}
     </span>
   );
+}
+
+export function ResidentPlaceholder({ name }: { name: string }) {
+  return (
+    <svg className="resident-portrait" viewBox="0 0 120 96" role="img" aria-label={name}>
+      <title>{name}</title>
+      <rect width="120" height="96" fill="#d9c7a4" />
+      <rect x="18" y="14" width="84" height="68" rx="8" fill="#cbb892" stroke="#8a7460" strokeWidth="1.4" />
+      <circle cx="60" cy="40" r="14" fill="#b7a27c" />
+      <path d="M36 74c6-16 42-16 48 0" fill="#b7a27c" />
+    </svg>
+  );
+}
+
+export function InfluenceIcon() {
+  return (
+    <svg className="icon influence" viewBox="0 0 32 32" role="img" aria-label="Очки влияния">
+      <title>Очки влияния</title>
+      <circle cx="16" cy="16" r="12" fill="#e0b43a" stroke="#9a7420" strokeWidth="1.6" />
+      <circle cx="16" cy="16" r="7.5" fill="none" stroke="#9a7420" strokeWidth="1.4" />
+      <circle cx="16" cy="16" r="3" fill="#9a7420" />
+    </svg>
+  );
+}
+
+function repeatIcons(count: number, render: (index: number) => ReactNode) {
+  return Array.from({ length: Math.max(0, count) }, (_, index) => render(index));
+}
+
+function ExpeditionCardIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 32 32" role="img" aria-label="Карта экспедиции">
+      <title>Карта экспедиции</title>
+      <rect x="7" y="4" width="18" height="24" rx="2.5" fill="#6d8f7a" stroke="#2a241c" strokeWidth="1.3" />
+      <path d="M16 9v12M12 13l4-4 4 4" stroke="#f4efe4" strokeWidth="1.6" fill="none" />
+    </svg>
+  );
+}
+
+function HandCardIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 32 32" role="img" aria-label="Карта с руки">
+      <title>Карта с руки</title>
+      <rect x="8" y="4" width="16" height="20" rx="2.5" fill="#f4efe4" stroke="#2a241c" strokeWidth="1.3" />
+      <path d="M16 12v10M12 18l4 4 4-4" stroke="#1c2421" strokeWidth="1.6" fill="none" />
+    </svg>
+  );
+}
+
+function UpgradeIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 32 32" role="img" aria-label="Улучшение">
+      <title>Улучшение</title>
+      <path d="M16 6l8 10h-5v10h-6V16H8Z" fill="#1c2421" />
+    </svg>
+  );
+}
+
+function ExtraActionIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 32 32" role="img" aria-label="Дополнительное действие">
+      <title>Дополнительное действие</title>
+      <circle cx="16" cy="16" r="11" fill="#f6ead0" stroke="#1c2421" strokeWidth="1.4" />
+      <path d="M16 10v12M10 16h12" stroke="#1c2421" strokeWidth="2" />
+    </svg>
+  );
+}
+
+export function BonusMark({ effect }: { effect: CardEffect }) {
+  return (
+    <span className="bonus-mark" title={effectLabel(effect)}>
+      {bonusGlyph(effect)}
+    </span>
+  );
+}
+
+function effectLabel(effect: CardEffect): string {
+  switch (effect.type) {
+    case "cubes":
+      return "Получить жителей";
+    case "tokens":
+      return "Жетоны торговли или исследования";
+    case "gold":
+      return `Получить ${effect.amount} золота`;
+    case "goldTrade":
+      return `Получить ${effect.gold} золота и ${effect.trade} жетонов торговли`;
+    case "expedition":
+      return `Взять ${effect.count} карты экспедиции`;
+    case "newWorld":
+      return "Ресурс Нового Света";
+    case "upgrade":
+      return `До ${effect.count} улучшений: ${effect.tiers.map((tier) => TIER_LABEL[tier]).join(", ")}`;
+    case "extraAction":
+      return "Дополнительное действие";
+    case "tuck":
+      return "Убрать карты с руки";
+  }
+}
+
+function bonusGlyph(effect: CardEffect) {
+  switch (effect.type) {
+    case "cubes":
+      return (["farmer", "worker", "artisan", "engineer", "investor"] as Tier[]).flatMap((tier) =>
+        repeatIcons(effect.cubes[tier] ?? 0, (index) => <TierIcon key={`${tier}-${index}`} tier={tier} />),
+      );
+    case "tokens":
+      return (
+        <>
+          {repeatIcons(effect.trade ?? 0, (index) => <TokenIcon key={`trade-${index}`} kind="trade" />)}
+          {repeatIcons(effect.explore ?? 0, (index) => <TokenIcon key={`explore-${index}`} kind="explore" />)}
+        </>
+      );
+    case "gold":
+      return repeatIcons(effect.amount, (index) => <TokenIcon key={`gold-${index}`} kind="gold" />);
+    case "goldTrade":
+      return (
+        <>
+          {repeatIcons(effect.gold, (index) => <TokenIcon key={`gold-${index}`} kind="gold" />)}
+          {repeatIcons(effect.trade, (index) => <TokenIcon key={`trade-${index}`} kind="trade" />)}
+        </>
+      );
+    case "expedition":
+      return repeatIcons(effect.count, (index) => <ExpeditionCardIcon key={`expedition-${index}`} />);
+    case "newWorld":
+      return (
+        <span className="bonus-new-world">
+          {effect.goods.map((id) => <GoodIcon key={id} id={id} />)}
+        </span>
+      );
+    case "upgrade":
+      return (
+        <>
+          {effect.tiers.map((tier) => <TierIcon key={tier} tier={tier} />)}
+          {repeatIcons(effect.count, (index) => <UpgradeIcon key={`upgrade-${index}`} />)}
+        </>
+      );
+    case "extraAction":
+      return <ExtraActionIcon />;
+    case "tuck":
+      return repeatIcons(effect.count, (index) => <HandCardIcon key={`tuck-${index}`} />);
+  }
 }
 
 export function IconLegend({ goods }: { goods: { id: string; name: string }[] }) {
@@ -363,6 +505,7 @@ export function IconLegend({ goods }: { goods: { id: string; name: string }[] })
         ))}
         <span className="legend-item"><TokenIcon kind="trade" /><span>Торговля</span></span>
         <span className="legend-item"><TokenIcon kind="explore" /><span>Исследование</span></span>
+        <span className="legend-item"><TokenIcon kind="expedition" /><span>Жетон экспедиции</span></span>
         <span className="legend-item"><TokenIcon kind="gold" /><span>Золото</span></span>
       </div>
       <div className="icons">

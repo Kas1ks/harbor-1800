@@ -15,6 +15,9 @@ assert(lobby.players[0].home.farmer === 4, "4 фермера");
 const timberPlan = planPayment(lobby, 0, { goods: ["timber"], cubes: {}, trade: 0, explore: 0, gold: 0 });
 assert(timberPlan.ok, "древесину можно произвести");
 
+const expeditionPlan = planPayment(lobby, 0, { goods: [], cubes: {}, trade: 0, explore: 0, expedition: 1, gold: 0 });
+assert(expeditionPlan.ok, "жетон экспедиции можно оплатить жетоном исследования");
+
 const state = applyAction(lobby, 0, { type: "expandIndustry", industryId: "bread", cellId: "h-land-3", pay: {} });
 assert(state.players[0].tiles.some((t) => t.defId === "bread"), "хлеб построен");
 
