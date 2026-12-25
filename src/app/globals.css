@@ -642,18 +642,27 @@ button .stat { color: inherit; }
     display: flex;
     flex-direction: column;
     grid-template-columns: none;
-    gap: 8px;
+    gap: 10px;
   }
-  .player-side { order: -1; }
+  .player-island { order: 0; }
+  .player-side { order: 1; }
   .player-stock { margin: 0; }
   .player-island .island {
     flex: none;
     grid-template-rows: none;
   }
+  .table-player .island-mat,
+  .rival-view .island-mat {
+    padding: 10px;
+  }
+  .table-player .island-row,
+  .rival-view .island-row {
+    grid-template-columns: 44px 1fr;
+  }
   .table-player .island-cells,
   .rival-view .island-cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .table-player .cell, .rival-view .cell { min-height: 70px; font-size: 10px; padding: 4px; }
-  .table-player .island .icon, .rival-view .island .icon { width: 22px; height: 22px; }
+  .table-player .cell, .rival-view .cell { min-height: 76px; font-size: 10px; padding: 4px; }
+  .table-player .island .icon, .rival-view .island .icon { width: 24px; height: 24px; }
   .table-player .cell-kind, .rival-view .cell-kind { font-size: 10px; }
   .table-supply p { display: none; }
   .world-plaques { grid-template-columns: 1fr; }
@@ -665,7 +674,7 @@ button .stat { color: inherit; }
   }
   .table-field .market p { display: none; }
   .table-field .market { display: block; }
-  .table-field .market-grid { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+  .table-field .market-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .table-field .market-grid-yards, .table-field .market-grid-ships { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; }
   .table-field .market-fleet {
     margin-top: 10px;
@@ -681,11 +690,14 @@ button .stat { color: inherit; }
   .rival-strip {
     flex-direction: column;
     align-items: stretch;
+    gap: 8px;
   }
-  .rival-strip-list { flex-direction: column; overflow: visible; }
+  .rival-strip h2 { align-self: stretch; }
+  .rival-strip-list { flex-direction: column; overflow: visible; gap: 8px; }
   .rival-chip {
     flex: 0 0 auto;
-    padding: 8px;
+    width: 100%;
+    padding: 8px 10px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -752,24 +764,53 @@ button .stat { color: inherit; }
     color: #1b140c;
     border-color: var(--brass);
   }
-  .table-shell.viewing-rival .table-tabs { display: none; }
+  .table-shell.viewing-rival {
+    padding: 0;
+    gap: 0;
+  }
+  .table-shell.viewing-rival .table-top,
+  .table-shell.viewing-rival .table-tabs {
+    display: none;
+  }
   .rival-overlay {
     position: fixed;
     inset: 0;
     z-index: 30;
-    padding: 12px;
+    padding: 0;
+    background: var(--paper);
+    align-items: stretch;
+    justify-content: stretch;
   }
   .rival-popup {
     width: 100%;
+    height: 100%;
     max-height: 100%;
-    border-radius: 14px;
+    border-radius: 0;
+    overflow: auto;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  .rival-view {
+    min-height: 100%;
+    align-content: start;
+  }
+  .rival-view-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--paper);
+    padding-bottom: 8px;
   }
   .rival-view-body { grid-template-columns: 1fr; }
-  .rival-view .cell { min-height: 70px; padding: 4px; font-size: 11px; }
+  .rival-view .cell { min-height: 76px; padding: 4px; font-size: 11px; }
+  .table-desktop.tab-market .table-field {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
   .table-desktop.tab-market .table-supply {
-    flex: 0 0 auto;
-    min-height: 196px;
-    max-height: min(38vh, 280px);
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: min(34vh, 250px);
     overflow: auto;
   }
   .table-supply .supply-residents,
@@ -786,4 +827,11 @@ button .stat { color: inherit; }
     width: auto;
   }
   .table-supply .supply-stack-name { font-size: 10px; }
+  .table-supply .cube-pile,
+  .table-supply .token-pile,
+  .table-supply .deck-pile,
+  .table-supply .island-pile {
+    transform: none;
+    margin-top: 0;
+  }
 }
