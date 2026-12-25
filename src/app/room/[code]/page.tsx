@@ -31,7 +31,7 @@ export default function RoomPage() {
   const [cell, setCell] = useState("");
   const [joinName, setJoinName] = useState("Игрок");
   const [openObjective, setOpenObjective] = useState<string | null>(null);
-  const [logOpen, setLogOpen] = useState(true);
+  const [logOpen, setLogOpen] = useState(false);
   const [rivalSeat, setRivalSeat] = useState<number | null>(null);
   const [mobileTab, setMobileTab] = useState<TableTab>("island");
 
@@ -85,30 +85,38 @@ export default function RoomPage() {
   return (
     <main className={inGame ? `table-shell${viewingRival ? " viewing-rival" : ""}` : "wrap"}>
       <section className={inGame ? "table-top" : "hero"}>
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div>
-            <p className="muted">Комната {code}</p>
-            {inGame ? <h1 className="table-title">Гавань 1800</h1> : <h1>Гавань 1800</h1>}
-          </div>
-          <div className="muted">{state.phase === "lobby" ? "Ожидание" : state.phase === "finished" ? "Партия окончена" : `Ход: ${state.players[state.current]?.name}`}</div>
-        </div>
-        {inGame && (
-          <div className="objective-row">
-            {state.objectives.map((id) => {
-              const objective = OBJECTIVE_BY_ID[id];
-              const open = openObjective === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className={`objective-chip${open ? " open" : ""}`}
-                  onClick={() => setOpenObjective(open ? null : id)}
-                >
-                  <b>{objective.name}</b>
-                  {open && <span>{objective.text}</span>}
-                </button>
-              );
-            })}
+        {inGame ? (
+          <>
+            <div className="table-top-line">
+              <p className="muted">Комната {code}</p>
+              <h1 className="table-title">Гавань 1800</h1>
+              <div className="muted table-turn">{state.phase === "finished" ? "Партия окончена" : `Ход: ${state.players[state.current]?.name}`}</div>
+            </div>
+            <div className="objective-row">
+              {state.objectives.map((id) => {
+                const objective = OBJECTIVE_BY_ID[id];
+                const open = openObjective === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`objective-chip${open ? " open" : ""}`}
+                    onClick={() => setOpenObjective(open ? null : id)}
+                  >
+                    <b>{objective.name}</b>
+                    {open && <span>{objective.text}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <div>
+              <p className="muted">Комната {code}</p>
+              <h1>Гавань 1800</h1>
+            </div>
+            <div className="muted">{state.phase === "lobby" ? "Ожидание" : "Партия окончена"}</div>
           </div>
         )}
         {state.phase === "lobby" && (
@@ -150,25 +158,27 @@ export default function RoomPage() {
             onOpen={setRivalSeat}
           />
 
-          <section className="table-field panel">
-            <Market
-              supply={state.supply}
-              selectedKind={selectedCell?.kind ?? null}
-              canBuild={!!myTurn && !!cell && !viewingRival}
-              onIndustry={(industryId) => act({ type: "expandIndustry", industryId, cellId: cell, pay: {} })}
-              onShipyard={(shipyardId) => act({ type: "expandShipyard", shipyardId, cellId: cell, pay: {} })}
-              onShip={(shipId) => act({ type: "expandShips", ships: [{ shipId, cellId: cell }], pay: {} })}
-            />
-          </section>
+          <div className="table-common">
+            <section className="table-field panel">
+              <Market
+                supply={state.supply}
+                selectedKind={selectedCell?.kind ?? null}
+                canBuild={!!myTurn && !!cell && !viewingRival}
+                onIndustry={(industryId) => act({ type: "expandIndustry", industryId, cellId: cell, pay: {} })}
+                onShipyard={(shipyardId) => act({ type: "expandShipyard", shipyardId, cellId: cell, pay: {} })}
+                onShip={(shipId) => act({ type: "expandShips", ships: [{ shipId, cellId: cell }], pay: {} })}
+              />
+            </section>
 
-          <section className="table-supply panel">
-            <SupplyBoard
-              supply={state.supply}
-              decks={state.decks}
-              oldWorldDeck={state.oldWorldDeck}
-              newWorldDeck={state.newWorldDeck}
-            />
-          </section>
+            <section className="table-supply panel">
+              <SupplyBoard
+                supply={state.supply}
+                decks={state.decks}
+                oldWorldDeck={state.oldWorldDeck}
+                newWorldDeck={state.newWorldDeck}
+              />
+            </section>
+          </div>
 
           <section className="table-player panel">
             <div className="player-island">
