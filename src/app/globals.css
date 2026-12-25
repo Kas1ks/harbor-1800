@@ -216,6 +216,9 @@ button .stat { color: inherit; }
 .player-island, .player-side { min-width: 0; }
 .table-log { grid-area: log; overflow: auto; display: flex; flex-direction: column; padding: 8px 10px; }
 .table-log .log { max-height: none; flex: 1; min-height: 0; }
+.table-desktop.log-collapsed .log { display: none; }
+.mobile-build-hint { display: none; }
+.table-tabs { display: none; }
 .table-hand { grid-area: hand; padding: 8px 10px; overflow: auto; }
 .log-head { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .log-toggle { padding: 4px 8px; font-size: 12px; width: 100%; }
@@ -258,25 +261,191 @@ button .stat { color: inherit; }
 @media (max-width: 860px) {
   .grid { grid-template-columns: 1fr; }
   .hero h1 { font-size: 30px; }
+  body:has(.table-shell) { overflow: hidden; }
+  .table-shell {
+    height: 100dvh;
+    overflow: hidden;
+    padding: 6px 6px 0;
+    gap: 6px;
+  }
+  .table-top { padding: 6px 8px; }
+  .table-title { font-size: 18px; }
+  .objective-chip { max-width: 100%; }
   .table-desktop,
   .table-desktop.log-collapsed {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: none;
     grid-template-rows: none;
-    grid-template-areas:
-      "rivals"
-      "market"
-      "supply"
-      "player"
-      "log"
-      "hand";
+    grid-template-areas: none;
+    overflow: hidden;
+    min-height: 0;
+    gap: 6px;
+    padding-bottom: 0;
   }
-  .table-log .log { max-height: 180px; }
-  body:has(.table-shell) { overflow: auto; }
-  .table-shell { height: auto; overflow: visible; }
+  .table-top .table-title { display: none; }
+  .objective-row { flex-wrap: wrap; }
+  .objective-chip { max-width: 100%; }
+  .table-desktop.tab-island .rival-strip,
+  .table-desktop.tab-island .table-field,
+  .table-desktop.tab-island .table-supply,
+  .table-desktop.tab-island .table-log,
+  .table-desktop.tab-island .hand,
+  .table-desktop.tab-market .rival-strip,
+  .table-desktop.tab-market .table-player,
+  .table-desktop.tab-market .table-log,
+  .table-desktop.tab-market .hand,
+  .table-desktop.tab-hand .rival-strip,
+  .table-desktop.tab-hand .table-field,
+  .table-desktop.tab-hand .table-supply,
+  .table-desktop.tab-hand .table-player,
+  .table-desktop.tab-hand .table-log,
+  .table-desktop.tab-rivals .table-field,
+  .table-desktop.tab-rivals .table-supply,
+  .table-desktop.tab-rivals .table-player,
+  .table-desktop.tab-rivals .table-log,
+  .table-desktop.tab-rivals .hand,
+  .table-desktop.tab-log .rival-strip,
+  .table-desktop.tab-log .table-field,
+  .table-desktop.tab-log .table-supply,
+  .table-desktop.tab-log .table-player,
+  .table-desktop.tab-log .hand {
+    display: none;
+  }
+  .table-desktop:not(.my-turn) .action-bar { display: none; }
+  .table-desktop:not(.tab-hand):not(.my-turn) .table-hand { display: none; }
+  .table-player,
+  .table-field,
+  .table-log,
+  .rival-strip,
+  .table-hand .hand {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+  .table-player {
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: none;
+    gap: 8px;
+  }
+  .player-side { order: -1; }
+  .player-stock { margin: 0; }
+  .table-player .cell { min-height: 52px; padding: 4px; font-size: 11px; }
+  .table-player .island-cells,
+  .rival-view .island-cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .table-player .cell-label,
+  .rival-view .cell-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    white-space: normal;
+    line-height: 1.15;
+    hyphens: auto;
+    overflow-wrap: break-word;
+  }
+  .table-player .cell, .rival-view .cell { min-height: 62px; font-size: 10px; }
+  .table-supply p { display: none; }
   .world-plaques { grid-template-columns: 1fr; }
-  .table-player { grid-template-columns: 1fr; }
-  .rival-strip { flex-wrap: wrap; }
-  .rival-chip { flex: 1 1 220px; }
-  .rival-overlay { grid-column: 1; grid-row: 4 / 7; }
+  .mobile-build-hint {
+    display: block;
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: #6b6254;
+  }
+  .table-field .market p { display: none; }
+  .table-field .market-stack { padding: 8px 10px; font-size: 13px; }
+  .table-field .market .icon { width: 18px; height: 18px; }
+  .table-field .market-stack .stat { gap: 6px; }
+  .table-supply { flex: 0 0 auto; overflow: auto; }
+  .rival-strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rival-strip-list { flex-direction: column; overflow: visible; }
+  .rival-chip {
+    flex: 0 0 auto;
+    padding: 8px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .rival-open {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    align-items: center;
+    gap: 8px;
+  }
+  .rival-name { white-space: nowrap; }
+  .mini-cell { width: 22px; height: 18px; }
+  .mini-cell .icon { width: 14px; height: 14px; }
+  .table-log .log { max-height: none; display: block; }
+  .table-desktop.log-collapsed .log { display: block; }
+  .log-toggle { display: none; }
+  .table-hand {
+    position: static;
+    flex: 0 0 auto;
+    margin-top: 0;
+    padding: 6px 8px;
+    overflow: visible;
+  }
+  .table-hand .action-bar h3 { display: none; }
+  .table-desktop.tab-hand .table-hand { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .table-desktop.tab-hand .hand { flex: 0 0 auto; }
+  .table-hand .cards {
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    padding-bottom: 8px;
+  }
+  .table-hand .card {
+    min-width: 148px;
+    max-width: 168px;
+    padding: 8px;
+    font-size: 12px;
+    flex: 0 0 auto;
+  }
+  .table-hand .card div:last-child { display: block; }
+  .table-hand .action-bar .row { gap: 6px; }
+  .table-hand button { padding: 6px 8px; font-size: 12px; }
+  .table-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    flex: 0 0 auto;
+    background: #0e282e;
+    border-top: 1px solid #2d555c;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    margin: 0 -6px;
+  }
+  .table-tab {
+    background: #173f47;
+    color: var(--paper);
+    border: 1px solid #2d555c;
+    border-radius: 8px;
+    padding: 8px 2px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .table-tab.active {
+    background: var(--brass);
+    color: #1b140c;
+    border-color: var(--brass);
+  }
+  .table-shell.viewing-rival .table-tabs { display: none; }
+  .rival-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    grid-column: auto;
+    grid-row: auto;
+    border-radius: 0;
+    overflow: auto;
+    padding: 12px;
+  }
   .rival-view-body { grid-template-columns: 1fr; }
+  .rival-view .cell { min-height: 58px; padding: 4px; font-size: 11px; }
 }

@@ -38,7 +38,7 @@ export function Market({
             >
               <span className="stat">
                 <GoodIcon id={item.output} />
-                {item.name}
+                {item.name}{" "}
                 {item.cost.length ? <GoodIcons goods={item.cost} /> : "бесплатно"}
                 <span className="remain">{remaining}</span>
               </span>
@@ -60,7 +60,7 @@ export function Market({
               onClick={() => onShipyard(yard.id)}
             >
               <span className="stat">
-                {yard.name}
+                {yard.name}{" "}
                 {yard.cost.length ? <GoodIcons goods={yard.cost} /> : "бесплатно"}
                 <span className="remain">{remaining}</span>
               </span>
@@ -82,7 +82,7 @@ export function Market({
               onClick={() => onShip(ship.id)}
             >
               <span className="stat">
-                {ship.name}
+                {ship.name}{" "}
                 <GoodIcons goods={ship.cost} />
                 <span className="remain">{remaining}</span>
               </span>

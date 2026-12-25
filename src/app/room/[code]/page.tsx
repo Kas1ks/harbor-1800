@@ -9,6 +9,7 @@ import { Market } from "@/components/table/Market";
 import { RivalStrip } from "@/components/table/RivalStrip";
 import { RivalView } from "@/components/table/RivalView";
 import { SupplyBoard } from "@/components/table/SupplyBoard";
+import { TableTabs, type TableTab } from "@/components/table/TableTabs";
 import { CARD_BY_ID, OBJECTIVE_BY_ID, OLD_WORLD_BY_ID, NEW_WORLD_BY_ID } from "@/game/data";
 import { GoodIcons, TierIcon, TokenIcon } from "@/game/icons";
 import type { GameAction, GameState, PlayerState } from "@/game/types";
@@ -32,6 +33,7 @@ export default function RoomPage() {
   const [openObjective, setOpenObjective] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(true);
   const [rivalSeat, setRivalSeat] = useState<number | null>(null);
+  const [mobileTab, setMobileTab] = useState<TableTab>("island");
 
   function currentSeatKey() {
     if (typeof window === "undefined") return "";
@@ -81,7 +83,7 @@ export default function RoomPage() {
   if (!state) return <main className="wrap"><p>Загрузка стола…</p>{error && <p>{error}</p>}</main>;
 
   return (
-    <main className={inGame ? "table-shell" : "wrap"}>
+    <main className={inGame ? `table-shell${viewingRival ? " viewing-rival" : ""}` : "wrap"}>
       <section className={inGame ? "table-top" : "hero"}>
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
@@ -141,7 +143,7 @@ export default function RoomPage() {
       {state.phase !== "lobby" && !me && <p className="panel" style={{ marginTop: 14 }}>Стол открыт, но ваше место не найдено. Займите свободное место или откройте комнату с того же браузера, где начинали партию.</p>}
 
       {inGame && me && (
-        <div className={`table-desktop${logOpen ? "" : " log-collapsed"}`}>
+        <div className={`table-desktop tab-${mobileTab}${myTurn ? " my-turn" : ""}${logOpen ? "" : " log-collapsed"}`}>
           <RivalStrip
             players={state.players.filter((p) => p.seat !== seat)}
             current={state.current}
@@ -172,6 +174,9 @@ export default function RoomPage() {
             <div className="player-island">
               <h2>Свой остров</h2>
               <IslandBoard player={me} selectedCell={cell} onCell={setCell} />
+              {selectedCell && (
+                <p className="mobile-build-hint">Клетка выбрана. Откройте Рынок, чтобы поставить жетон.</p>
+              )}
             </div>
             <div className="player-side">
               <div className="player-stock">
@@ -237,9 +242,7 @@ export default function RoomPage() {
                 {logOpen ? "Свернуть" : "Открыть"}
               </button>
             </div>
-            {logOpen && (
-              <div className="log">{state.log.slice().reverse().map((line, i) => <div key={i}>{line}</div>)}</div>
-            )}
+            <div className="log">{state.log.slice().reverse().map((line, i) => <div key={i}>{line}</div>)}</div>
           </aside>
 
           <section className="table-hand panel">
@@ -257,6 +260,10 @@ export default function RoomPage() {
             </div>
           )}
         </div>
+      )}
+
+      {inGame && me && !viewingRival && (
+        <TableTabs tab={mobileTab} onTab={setMobileTab} />
       )}
     </main>
   );
