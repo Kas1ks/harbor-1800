@@ -1,8 +1,11 @@
 "use client";
 
-import { INDUSTRIES, SHIPS, SHIPYARDS } from "@/game/data";
+import type { ReactNode } from "react";
+import { GOOD_NAME, INDUSTRIES, SHIPS, SHIPYARDS } from "@/game/data";
 import { GoodIcon, GoodIcons } from "@/game/icons";
 import type { CellKind, Supply } from "@/game/types";
+
+const LEVEL = ["", "I", "II", "III"] as const;
 
 export function Market({
   supply,
@@ -24,79 +27,152 @@ export function Market({
       <h3>Рынок построек</h3>
       <p>Сначала выберите клетку на острове, затем жетон. Остаток на стопке общий для всех игроков.</p>
       <h4>Производства</h4>
-      <div className="row">
+      <div className="market-grid">
         {INDUSTRIES.map((item) => {
           const remaining = supply.industries[item.id] ?? 0;
           const fits = selectedKind === "land" || selectedKind === "coast";
           return (
-            <button
+            <MarketToken
               key={item.id}
-              type="button"
-              className={stackClass(remaining, selectedKind, fits)}
-              disabled={!canBuild || remaining <= 0}
+              name={item.name}
+              cost={item.cost}
+              remaining={remaining}
+              selectedKind={selectedKind}
+              canBuild={canBuild}
+              fits={fits}
               onClick={() => onIndustry(item.id)}
             >
-              <span className="stat">
+              <span className="market-mark">
                 <GoodIcon id={item.output} />
-                {item.name}{" "}
-                {item.cost.length ? <GoodIcons goods={item.cost} /> : "бесплатно"}
-                <span className="remain">{remaining}</span>
               </span>
-            </button>
+            </MarketToken>
           );
         })}
       </div>
-      <h4>Верфи</h4>
-      <div className="row">
-        {SHIPYARDS.map((yard) => {
-          const remaining = supply.shipyards[yard.id] ?? 0;
-          const fits = selectedKind === "coast";
-          return (
-            <button
-              key={yard.id}
-              type="button"
-              className={stackClass(remaining, selectedKind, fits)}
-              disabled={!canBuild || remaining <= 0}
-              onClick={() => onShipyard(yard.id)}
-            >
-              <span className="stat">
-                {yard.name}{" "}
-                {yard.cost.length ? <GoodIcons goods={yard.cost} /> : "бесплатно"}
-                <span className="remain">{remaining}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <h4>Корабли</h4>
-      <div className="row">
-        {SHIPS.map((ship) => {
-          const remaining = supply.ships[ship.id] ?? 0;
-          const fits = selectedKind === "sea";
-          return (
-            <button
-              key={ship.id}
-              type="button"
-              className={stackClass(remaining, selectedKind, fits)}
-              disabled={!canBuild || remaining <= 0}
-              onClick={() => onShip(ship.id)}
-            >
-              <span className="stat">
-                {ship.name}{" "}
-                <GoodIcons goods={ship.cost} />
-                <span className="remain">{remaining}</span>
-              </span>
-            </button>
-          );
-        })}
+      <div className="market-fleet">
+        <h4>Верфи</h4>
+        <div className="market-grid market-grid-yards">
+          {SHIPYARDS.map((yard) => {
+            const remaining = supply.shipyards[yard.id] ?? 0;
+            const fits = selectedKind === "coast";
+            return (
+              <MarketToken
+                key={yard.id}
+                name={yard.name}
+                cost={yard.cost}
+                remaining={remaining}
+                selectedKind={selectedKind}
+                canBuild={canBuild}
+                fits={fits}
+                onClick={() => onShipyard(yard.id)}
+              >
+                <span className="market-mark">
+                  <YardMark />
+                  <span className="market-level">{LEVEL[yard.strength]}</span>
+                </span>
+              </MarketToken>
+            );
+          })}
+        </div>
+        <h4>Корабли</h4>
+        <div className="market-grid market-grid-ships">
+          {SHIPS.map((ship) => {
+            const remaining = supply.ships[ship.id] ?? 0;
+            const fits = selectedKind === "sea";
+            return (
+              <MarketToken
+                key={ship.id}
+                name={ship.name}
+                cost={ship.cost}
+                remaining={remaining}
+                selectedKind={selectedKind}
+                canBuild={canBuild}
+                fits={fits}
+                onClick={() => onShip(ship.id)}
+              >
+                <span className="market-mark">
+                  <ShipMark kind={ship.kind} />
+                  <span className="market-level">{LEVEL[ship.strength]}</span>
+                </span>
+              </MarketToken>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
 }
 
-function stackClass(remaining: number, selectedKind: CellKind | null, fits: boolean) {
-  const parts = ["market-stack"];
+function MarketToken({
+  name,
+  cost,
+  remaining,
+  selectedKind,
+  canBuild,
+  fits,
+  onClick,
+  children,
+}: {
+  name: string;
+  cost: string[];
+  remaining: number;
+  selectedKind: CellKind | null;
+  canBuild: boolean;
+  fits: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  const costText = cost.length ? cost.map((id) => GOOD_NAME[id] ?? id).join(", ") : "бесплатно";
+  return (
+    <button
+      type="button"
+      className={tokenClass(remaining, selectedKind, fits)}
+      disabled={!canBuild || remaining <= 0}
+      title={`${name}. ${costText}. Осталось ${remaining}`}
+      aria-label={`${name}. ${costText}. Осталось ${remaining}`}
+      onClick={onClick}
+    >
+      {children}
+      <span className="market-cost">
+        {cost.length ? <GoodIcons goods={cost} /> : <span className="market-free">бесплатно</span>}
+      </span>
+      <span className="remain">{remaining}</span>
+    </button>
+  );
+}
+
+function tokenClass(remaining: number, selectedKind: CellKind | null, fits: boolean) {
+  const parts = ["market-token"];
   if (remaining <= 0) parts.push("empty");
   if (selectedKind) parts.push(fits ? "fit" : "dim");
   return parts.join(" ");
+}
+
+function YardMark() {
+  return (
+    <svg className="icon market-yard-icon" viewBox="0 0 32 32" role="img" aria-label="Верфь">
+      <title>Верфь</title>
+      <rect x="1" y="1" width="30" height="30" rx="7" fill="#c9b48a" stroke="#2a241c" strokeWidth="1.2" />
+      <path d="M5 22h22l-3 5H8Z" fill="#6d4a28" />
+      <rect x="8" y="18" width="16" height="4" fill="#8a5a2b" />
+      <path d="M16 7v14" stroke="#3d3026" strokeWidth="1.8" />
+      <path d="M16 8h9l-2 4h-7Z" fill="#b6843d" />
+      <rect x="11" y="20" width="4" height="2" fill="#d9cbb3" />
+    </svg>
+  );
+}
+
+function ShipMark({ kind }: { kind: "trade" | "explore" }) {
+  const trade = kind === "trade";
+  const label = trade ? "Торговый корабль" : "Исследовательский корабль";
+  return (
+    <svg className="icon market-ship-icon" viewBox="0 0 32 32" role="img" aria-label={label}>
+      <title>{label}</title>
+      <rect x="1" y="1" width="30" height="30" rx="7" fill={trade ? "#d7c4a0" : "#c5d4dc"} stroke="#2a241c" strokeWidth="1.2" />
+      <path d="M6 20h20l-3 5H9Z" fill={trade ? "#7a4a1e" : "#3d4f5a"} />
+      <path d="M16 7v13" stroke="#2a241c" strokeWidth="1.6" />
+      <path d="M16 8c7 2 8 8 0 11Z" fill={trade ? "#f4efe4" : "#e8eef2"} stroke="#6d7d86" />
+      {trade ? <rect x="11" y="18" width="10" height="3" fill="#b6843d" /> : <circle cx="22" cy="12" r="2.2" fill="#4d6d7c" />}
+    </svg>
+  );
 }
