@@ -65,6 +65,7 @@ export interface CardDef {
   costCubes: Partial<Record<Tier, number>>;
   costTrade?: number;
   costExplore?: number;
+  costExpedition?: number;
   effect: CardEffect;
   effectText: string;
 }

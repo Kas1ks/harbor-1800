@@ -1,17 +1,21 @@
-import type {
-  CardDef,
-  CardEffect,
-  DeckId,
-  ExpeditionDef,
-  GoodDef,
-  IndustryDef,
-  NewWorldDef,
-  ObjectiveDef,
-  OldWorldDef,
-  ShipDef,
-  ShipyardDef,
-  Tier,
+import {
+  TIER_LABEL,
+  type CardDef,
+  type CardEffect,
+  type DeckId,
+  type ExpeditionDef,
+  type GoodDef,
+  type IndustryDef,
+  type NewWorldDef,
+  type ObjectiveDef,
+  type OldWorldDef,
+  type ShipDef,
+  type ShipyardDef,
+  type Tier,
 } from "./types";
+import basicDeck from "./basic-deck.json";
+import advancedDeck from "./advanced-deck.json";
+import newWorldDeck from "./new-world-deck.json";
 
 export const GOODS: GoodDef[] = [
   { id: "timber", name: "Древесина" },
@@ -34,7 +38,7 @@ export const GOODS: GoodDef[] = [
   { id: "coffee", name: "Кофе" },
   { id: "sausage", name: "Колбаса" },
   { id: "soap", name: "Мыло" },
-  { id: "furCoat", name: "Меховое пальто" },
+  { id: "furCoat", name: "Шуба" },
   { id: "dynamite", name: "Динамит" },
   { id: "weapons", name: "Оружие" },
   { id: "rum", name: "Ром" },
@@ -44,7 +48,7 @@ export const GOODS: GoodDef[] = [
   { id: "workClothes", name: "Рабочая одежда" },
   { id: "motor", name: "Паровые двигатели" },
   { id: "carriage", name: "Паровые повозки" },
-  { id: "pennyFarthing", name: "Пенни-фартинги" },
+  { id: "pennyFarthing", name: "Велосипед" },
   { id: "bulbs", name: "Лампочки" },
   { id: "gramophone", name: "Граммофоны" },
   { id: "advancedWeapons", name: "Усовершенствованное оружие" },
@@ -89,7 +93,7 @@ export const INDUSTRIES: IndustryDef[] = [
   { id: "coffee", name: "Кофе", cost: ["coffeeBeans", "timber"], output: "coffee", worker: "worker", copies: 2 },
   { id: "sausage", name: "Колбаса", cost: ["timber", "goods"], output: "sausage", worker: "artisan", copies: 2 },
   { id: "soap", name: "Мыло", cost: ["timber", "coal"], output: "soap", worker: "artisan", copies: 2 },
-  { id: "furCoat", name: "Меховое пальто", cost: ["workClothes"], output: "furCoat", worker: "artisan", copies: 2 },
+  { id: "furCoat", name: "Шуба", cost: ["workClothes"], output: "furCoat", worker: "artisan", copies: 2 },
   { id: "dynamite", name: "Динамит", cost: ["coal", "timber"], output: "dynamite", worker: "artisan", copies: 2 },
   { id: "weapons", name: "Оружие", cost: ["steel", "timber"], output: "weapons", worker: "artisan", copies: 2 },
   { id: "rum", name: "Ром", cost: ["sugarcane", "timber"], output: "rum", worker: "artisan", copies: 2 },
@@ -99,7 +103,7 @@ export const INDUSTRIES: IndustryDef[] = [
   { id: "workClothes", name: "Рабочая одежда", cost: ["sails"], output: "workClothes", worker: "worker", copies: 2 },
   { id: "motor", name: "Паровые двигатели", cost: ["steel", "coal"], output: "motor", worker: "engineer", copies: 2 },
   { id: "carriage", name: "Паровые повозки", cost: ["steel", "motor"], output: "carriage", worker: "engineer", copies: 2 },
-  { id: "pennyFarthing", name: "Пенни-фартинги", cost: ["steel", "windows"], output: "pennyFarthing", worker: "engineer", copies: 2 },
+  { id: "pennyFarthing", name: "Велосипед", cost: ["steel", "windows"], output: "pennyFarthing", worker: "engineer", copies: 2 },
   { id: "bulbs", name: "Лампочки", cost: ["glass", "steel"], output: "bulbs", worker: "engineer", copies: 2 },
   { id: "gramophone", name: "Граммофоны", cost: ["steel", "workClothes"], output: "gramophone", worker: "engineer", copies: 2 },
   { id: "advancedWeapons", name: "Усовершенствованное оружие", cost: ["steel", "weapons"], output: "advancedWeapons", worker: "engineer", copies: 2 },
@@ -165,13 +169,7 @@ export const DECK_FOR_TIER: Record<Tier, DeckId> = {
   investor: "advanced",
 };
 
-const NAMES = [
-  "Пекарь", "Рыбак", "Плотник", "Швея", "Кучер", "Садовник", "Писарь", "Стражник",
-  "Трактирщик", "Мельник", "Кузнец", "Каменщик", "Моряк", "Врач", "Учитель", "Ювелир",
-  "Капитан", "Архитектор", "Банкир", "Фабрикант", "Консул", "Изобретатель", "Меценат", "Судовладелец",
-];
-
-function effectText(effect: CardEffect): string {
+export function effectText(effect: CardEffect): string {
   switch (effect.type) {
     case "cubes":
       return "Получить жителей и карты";
@@ -184,7 +182,7 @@ function effectText(effect: CardEffect): string {
     case "newWorld":
       return "Один ресурс Нового Света при активации";
     case "upgrade":
-      return `До ${effect.count} бесплатных улучшений`;
+      return `До ${effect.count} бесплатных улучшений: ${effect.tiers.map((tier) => TIER_LABEL[tier]).join(", ")}`;
     case "extraAction":
       return "Дополнительное действие в этот ход";
     case "tuck":
@@ -193,98 +191,36 @@ function effectText(effect: CardEffect): string {
 }
 
 function buildCards(): CardDef[] {
-  const cards: CardDef[] = [];
-  const basicNeeds = [
-    ["timber", "bricks"], ["timber", "bread"], ["timber", "sails"], ["bricks", "beer"],
-    ["coal", "goods"], ["sails", "soap"], ["timber", "bread"], ["sausage", "beer"],
-    ["bricks", "sails"], ["coal", "timber"], ["goods", "timber"], ["bread", "beer"],
-  ];
-  const basicEffects: CardEffect[] = [
-    { type: "gold", amount: 2 },
-    { type: "cubes", cubes: { farmer: 1 } },
-    { type: "cubes", cubes: { worker: 1 } },
-    { type: "tokens", trade: 1 },
-    { type: "tokens", explore: 1 },
-    { type: "expedition", count: 2 },
-    { type: "upgrade", tiers: ["farmer"], count: 2 },
-    { type: "gold", amount: 3 },
-    { type: "cubes", cubes: { farmer: 1, worker: 1 } },
-    { type: "tokens", trade: 2 },
-    { type: "extraAction" },
-    { type: "tuck", count: 2 },
-  ];
-  for (let i = 0; i < 46; i++) {
-    const effect = basicEffects[i % basicEffects.length];
-    cards.push({
-      id: `b${i}`,
+  const cards: CardDef[] = (basicDeck as CardDef[]).map((card) => {
+    const effect = card.effect.type === "upgrade"
+      ? { type: "upgrade" as const, tiers: ["farmer", "worker"] as Tier[], count: card.effect.count }
+      : card.effect;
+    return {
+      ...card,
       deck: "basic",
-      name: NAMES[i % NAMES.length],
       points: 3,
-      costGoods: basicNeeds[i % basicNeeds.length],
-      costCubes: i % 5 === 0 ? { worker: 1 } : {},
       effect,
       effectText: effectText(effect),
-    });
-  }
-  const advNeeds = [
-    ["steel", "windows"], ["soap", "beer", "workClothes"], ["weapons", "goods"], ["canned", "bread"],
-    ["pennyFarthing", "bulbs"], ["sewing", "windows"], ["gramophone", "steel"], ["motor", "coal"],
-    ["chocolate", "coffee"], ["rum", "cigars"], ["cottonCloth", "soap"], ["brass", "glass"],
-  ];
-  const advEffects: CardEffect[] = [
-    { type: "gold", amount: 4 },
-    { type: "cubes", cubes: { artisan: 1 } },
-    { type: "cubes", cubes: { engineer: 1 } },
-    { type: "tokens", trade: 2 },
-    { type: "tokens", explore: 2 },
-    { type: "expedition", count: 2 },
-    { type: "upgrade", tiers: ["artisan", "engineer"], count: 2 },
-    { type: "cubes", cubes: { investor: 1 } },
-    { type: "extraAction" },
-    { type: "tuck", count: 2 },
-    { type: "gold", amount: 5 },
-    { type: "tokens", trade: 1, explore: 1 },
-  ];
-  for (let i = 0; i < 32; i++) {
-    const effect = advEffects[i % advEffects.length];
+    };
+  });
+  for (const card of advancedDeck as CardDef[]) {
+    const effect = card.effect.type === "upgrade"
+      ? { type: "upgrade" as const, tiers: ["worker", "artisan"] as Tier[], count: card.effect.count }
+      : card.effect;
     cards.push({
-      id: `a${i}`,
+      ...card,
       deck: "advanced",
-      name: NAMES[(i + 8) % NAMES.length],
       points: 8,
-      costGoods: advNeeds[i % advNeeds.length],
-      costCubes: i % 4 === 0 ? { artisan: 1 } : {},
-      costExplore: i % 6 === 0 ? 1 : 0,
       effect,
       effectText: effectText(effect),
     });
   }
-  const nwNeeds = [
-    ["rum", "sugarcane"], ["cigars", "tobacco"], ["chocolate", "cocoa"], ["coffee", "coffeeBeans"],
-    ["cottonCloth", "cotton"], ["rubber", "steel"], ["rum", "cigars"], ["chocolate", "coffee"],
-  ];
-  const nwEffects: CardEffect[] = [
-    { type: "newWorld", goods: ["sugarcane", "tobacco", "cocoa"] },
-    { type: "newWorld", goods: ["coffeeBeans", "cotton", "rubber"] },
-    { type: "gold", amount: 3 },
-    { type: "tokens", explore: 2 },
-    { type: "expedition", count: 2 },
-    { type: "upgrade", tiers: ["worker", "artisan"], count: 2 },
-    { type: "cubes", cubes: { worker: 1 } },
-    { type: "extraAction" },
-  ];
-  for (let i = 0; i < 24; i++) {
-    const effect = nwEffects[i % nwEffects.length];
+  for (const card of newWorldDeck as CardDef[]) {
     cards.push({
-      id: `n${i}`,
+      ...card,
       deck: "newWorld",
-      name: `Островитянин ${i + 1}`,
       points: 5,
-      costGoods: nwNeeds[i % nwNeeds.length],
-      costCubes: {},
-      costTrade: i % 3 === 0 ? 1 : 0,
-      effect,
-      effectText: effectText(effect),
+      effectText: effectText(card.effect),
     });
   }
   return cards;
@@ -312,7 +248,7 @@ export const OBJECTIVES: ObjectiveDef[] = [
   { id: "investor", name: "Меценат", text: "Потратьте 1 инвестора и получите 5 золота. Раз за ход.", kind: { type: "investorGold" }, effect: true },
   { id: "editor", name: "Редактор", text: "Потратьте 2 исследования и уберите 1 карту с руки. Раз за ход.", kind: { type: "tuck" }, effect: true },
   { id: "convert", name: "Штурман", text: "2 жетона исследования можно потратить как 1 жетон торговли.", kind: { type: "exploreAsTrade" }, effect: true },
-  { id: "pennyFarthing", name: "Городские улицы", text: "6 очков, если построены пенни-фартинги.", kind: { type: "industryPoints", industryId: "pennyFarthing", points: 6 }, effect: false },
+  { id: "pennyFarthing", name: "Городские улицы", text: "6 очков, если построен велосипед.", kind: { type: "industryPoints", industryId: "pennyFarthing", points: 6 }, effect: false },
   { id: "gramophone", name: "Вечерний салон", text: "6 очков, если построена граммофонная фабрика.", kind: { type: "industryPoints", industryId: "gramophone", points: 6 }, effect: false },
   { id: "motor", name: "Паровой век", text: "6 очков, если построен машиностроительный завод.", kind: { type: "industryPoints", industryId: "motor", points: 6 }, effect: false },
   { id: "sewing", name: "Швейный квартал", text: "5 очков за фабрику швейных машин.", kind: { type: "industryPoints", industryId: "sewing", points: 5 }, effect: false },

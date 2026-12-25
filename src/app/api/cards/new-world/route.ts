@@ -1,0 +1,38 @@
+import { readFile, writeFile } from "fs/promises";
+import path from "path";
+import { effectText } from "@/game/data";
+import { normalizeCardName, suggestUniqueName } from "@/game/cardTable";
+import type { CardDef } from "@/game/types";
+
+const FILE = path.join(process.cwd(), "src/game/new-world-deck.json");
+
+export async function GET() {
+  const raw = await readFile(FILE, "utf8");
+  return Response.json(JSON.parse(raw), { headers: { "cache-control": "private, no-store" } });
+}
+
+export async function PUT(request: Request) {
+  const body = await request.json();
+  if (!Array.isArray(body) || body.length === 0) {
+    return Response.json({ error: "Нужен список карт" }, { status: 400 });
+  }
+  const cards = (body as CardDef[]).map((card, index) => ({
+    ...card,
+    id: card.id || `n${index}`,
+    deck: "newWorld" as const,
+    points: 5,
+    effectText: effectText(card.effect),
+  }));
+  const seen = new Set<string>();
+  for (const card of cards) {
+    const key = normalizeCardName(card.name);
+    if (!key) continue;
+    if (seen.has(key)) {
+      const hint = suggestUniqueName(card.name, cards.map((item) => item.name));
+      return Response.json({ error: `Название «${card.name}» уже есть. Подсказка: ${hint}` }, { status: 400 });
+    }
+    seen.add(key);
+  }
+  await writeFile(FILE, `${JSON.stringify(cards, null, 2)}\n`, "utf8");
+  return Response.json({ ok: true, count: cards.length });
+}

@@ -1,0 +1,806 @@
+[
+  {
+    "id": "b0",
+    "deck": "basic",
+    "name": "Пират",
+    "points": 3,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 2,
+    "effect": {
+      "type": "tokens",
+      "trade": 3
+    },
+    "effectText": "Жетоны: торговля 3, исследование 0"
+  },
+  {
+    "id": "b1",
+    "deck": "basic",
+    "name": "Пират 2",
+    "points": 3,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 2,
+    "effect": {
+      "type": "tokens",
+      "trade": 3
+    },
+    "effectText": "Жетоны: торговля 3, исследование 0"
+  },
+  {
+    "id": "b2",
+    "deck": "basic",
+    "name": "Военный",
+    "points": 3,
+    "costGoods": [
+      "bread",
+      "soap"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "farmer",
+        "worker"
+      ],
+      "count": 3
+    },
+    "effectText": "До 3 бесплатных улучшений: Фермер, Рабочий"
+  },
+  {
+    "id": "b3",
+    "deck": "basic",
+    "name": "Шахтер",
+    "points": 3,
+    "costGoods": [
+      "sausage",
+      "bread"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "farmer",
+        "worker"
+      ],
+      "count": 3
+    },
+    "effectText": "До 3 бесплатных улучшений: Фермер, Рабочий"
+  },
+  {
+    "id": "b4",
+    "deck": "basic",
+    "name": "Священник",
+    "points": 3,
+    "costGoods": [
+      "soap",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "engineer": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b5",
+    "deck": "basic",
+    "name": "Разнорабочий",
+    "points": 3,
+    "costGoods": [
+      "schnapps",
+      "bread"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "worker": 2
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b6",
+    "deck": "basic",
+    "name": "Разнорабочиий2",
+    "points": 3,
+    "costGoods": [
+      "bread",
+      "canned"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "farmer",
+        "worker"
+      ],
+      "count": 3
+    },
+    "effectText": "До 3 бесплатных улучшений: Фермер, Рабочий"
+  },
+  {
+    "id": "b7",
+    "deck": "basic",
+    "name": "Няня",
+    "points": 3,
+    "costGoods": [
+      "schnapps",
+      "canned"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "worker": 2
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b8",
+    "deck": "basic",
+    "name": "Капитан",
+    "points": 3,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 2,
+    "effect": {
+      "type": "tokens",
+      "trade": 3
+    },
+    "effectText": "Жетоны: торговля 3, исследование 0"
+  },
+  {
+    "id": "b9",
+    "deck": "basic",
+    "name": "Прачка",
+    "points": 3,
+    "costGoods": [
+      "soap",
+      "workClothes"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "farmer": 2
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b10",
+    "deck": "basic",
+    "name": "Торговец",
+    "points": 3,
+    "costGoods": [
+      "workClothes",
+      "goods"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "artisan": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b11",
+    "deck": "basic",
+    "name": "Моряк",
+    "points": 3,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 2,
+    "effect": {
+      "type": "tokens",
+      "trade": 3
+    },
+    "effectText": "Жетоны: торговля 3, исследование 0"
+  },
+  {
+    "id": "b12",
+    "deck": "basic",
+    "name": "Полисмэн",
+    "points": 3,
+    "costGoods": [
+      "schnapps",
+      "canned"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "engineer": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b13",
+    "deck": "basic",
+    "name": "Купец",
+    "points": 3,
+    "costGoods": [
+      "schnapps",
+      "soap"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "farmer",
+        "worker"
+      ],
+      "count": 3
+    },
+    "effectText": "До 3 бесплатных улучшений: Фермер, Рабочий"
+  },
+  {
+    "id": "b14",
+    "deck": "basic",
+    "name": "Иследователь",
+    "points": 3,
+    "costGoods": [
+      "sausage",
+      "goods"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "farmer",
+        "worker"
+      ],
+      "count": 3
+    },
+    "effectText": "До 3 бесплатных улучшений: Фермер, Рабочий"
+  },
+  {
+    "id": "b15",
+    "deck": "basic",
+    "name": "Трактирщик",
+    "points": 3,
+    "costGoods": [
+      "goods",
+      "beer"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "artisan": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b16",
+    "deck": "basic",
+    "name": "Полисмэн 2",
+    "points": 3,
+    "costGoods": [
+      "steel",
+      "schnapps"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "trade": 3
+    },
+    "effectText": "Жетоны: торговля 3, исследование 0"
+  },
+  {
+    "id": "b17",
+    "deck": "basic",
+    "name": "Повар",
+    "points": 3,
+    "costGoods": [
+      "workClothes",
+      "canned"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "artisan": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b18",
+    "deck": "basic",
+    "name": "Трактирщица",
+    "points": 3,
+    "costGoods": [
+      "beer",
+      "bread"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "trade": 3
+    },
+    "effectText": "Жетоны: торговля 3, исследование 0"
+  },
+  {
+    "id": "b19",
+    "deck": "basic",
+    "name": "Полисмэн 3",
+    "points": 3,
+    "costGoods": [
+      "canned",
+      "beer"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "artisan": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b20",
+    "deck": "basic",
+    "name": "Разнорабочая",
+    "points": 3,
+    "costGoods": [
+      "beer",
+      "workClothes"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "gold",
+      "amount": 4
+    },
+    "effectText": "Получить 4 золота"
+  },
+  {
+    "id": "b21",
+    "deck": "basic",
+    "name": "Собственик",
+    "points": 3,
+    "costGoods": [
+      "steel",
+      "workClothes"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "gold",
+      "amount": 4
+    },
+    "effectText": "Получить 4 золота"
+  },
+  {
+    "id": "b22",
+    "deck": "basic",
+    "name": "Фермер",
+    "points": 3,
+    "costGoods": [
+      "workClothes",
+      "bread"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "farmer": 2
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b23",
+    "deck": "basic",
+    "name": "Разнорабочая 2",
+    "points": 3,
+    "costGoods": [
+      "bread",
+      "beer"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "engineer": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b24",
+    "deck": "basic",
+    "name": "Священник 2",
+    "points": 3,
+    "costGoods": [
+      "workClothes",
+      "sausage"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "farmer",
+        "worker"
+      ],
+      "count": 3
+    },
+    "effectText": "До 3 бесплатных улучшений: Фермер, Рабочий"
+  },
+  {
+    "id": "b25",
+    "deck": "basic",
+    "name": "Прачка 2",
+    "points": 3,
+    "costGoods": [
+      "coal",
+      "soap"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "farmer",
+        "worker"
+      ],
+      "count": 3
+    },
+    "effectText": "До 3 бесплатных улучшений: Фермер, Рабочий"
+  },
+  {
+    "id": "b26",
+    "deck": "basic",
+    "name": "Разнорабочий 2",
+    "points": 3,
+    "costGoods": [
+      "beer",
+      "schnapps"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "worker": 2
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b27",
+    "deck": "basic",
+    "name": "Повар 2",
+    "points": 3,
+    "costGoods": [
+      "canned",
+      "sausage"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "artisan": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b28",
+    "deck": "basic",
+    "name": "Охотник",
+    "points": 3,
+    "costGoods": [
+      "bricks",
+      "sausage"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "engineer": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b29",
+    "deck": "basic",
+    "name": "Пожарный",
+    "points": 3,
+    "costGoods": [
+      "soap",
+      "workClothes"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "gold",
+      "amount": 4
+    },
+    "effectText": "Получить 4 золота"
+  },
+  {
+    "id": "b30",
+    "deck": "basic",
+    "name": "Адмирал",
+    "points": 3,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 2,
+    "effect": {
+      "type": "tokens",
+      "trade": 3
+    },
+    "effectText": "Жетоны: торговля 3, исследование 0"
+  },
+  {
+    "id": "b31",
+    "deck": "basic",
+    "name": "Домработница",
+    "points": 3,
+    "costGoods": [
+      "steel",
+      "canned"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "gold",
+      "amount": 4
+    },
+    "effectText": "Получить 4 золота"
+  },
+  {
+    "id": "b32",
+    "deck": "basic",
+    "name": "Архитектор",
+    "points": 3,
+    "costGoods": [
+      "sausage",
+      "soap"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "farmer",
+        "worker"
+      ],
+      "count": 3
+    },
+    "effectText": "До 3 бесплатных улучшений: Фермер, Рабочий"
+  },
+  {
+    "id": "b33",
+    "deck": "basic",
+    "name": "Собственик 2",
+    "points": 3,
+    "costGoods": [
+      "workClothes",
+      "schnapps"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "gold",
+      "amount": 4
+    },
+    "effectText": "Получить 4 золота"
+  },
+  {
+    "id": "b34",
+    "deck": "basic",
+    "name": "Разнорабочий 3",
+    "points": 3,
+    "costGoods": [
+      "canned",
+      "soap"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "worker": 2
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b35",
+    "deck": "basic",
+    "name": "Портной",
+    "points": 3,
+    "costGoods": [
+      "canned",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "engineer": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b36",
+    "deck": "basic",
+    "name": "Разнорабочая 3",
+    "points": 3,
+    "costGoods": [
+      "bricks",
+      "beer"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "farmer": 2
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b37",
+    "deck": "basic",
+    "name": "Охотник 2",
+    "points": 3,
+    "costGoods": [
+      "beer",
+      "sausage"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "artisan": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b38",
+    "deck": "basic",
+    "name": "Шахтер 2",
+    "points": 3,
+    "costGoods": [
+      "soap",
+      "beer"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "gold",
+      "amount": 4
+    },
+    "effectText": "Получить 4 золота"
+  },
+  {
+    "id": "b39",
+    "deck": "basic",
+    "name": "Рыбак",
+    "points": 3,
+    "costGoods": [
+      "schnapps",
+      "coal"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "trade": 3
+    },
+    "effectText": "Жетоны: торговля 3, исследование 0"
+  },
+  {
+    "id": "b40",
+    "deck": "basic",
+    "name": "Домработница 2",
+    "points": 3,
+    "costGoods": [
+      "bread",
+      "cottonCloth"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "engineer": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b41",
+    "deck": "basic",
+    "name": "Иследовательница",
+    "points": 3,
+    "costGoods": [
+      "bricks",
+      "bread"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "worker": 2
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b42",
+    "deck": "basic",
+    "name": "Трактирщик 2",
+    "points": 3,
+    "costGoods": [
+      "bread",
+      "beer"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "engineer": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b43",
+    "deck": "basic",
+    "name": "Моряк 2",
+    "points": 3,
+    "costGoods": [
+      "workClothes",
+      "schnapps"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "trade": 3
+    },
+    "effectText": "Жетоны: торговля 3, исследование 0"
+  },
+  {
+    "id": "b44",
+    "deck": "basic",
+    "name": "Клоун",
+    "points": 3,
+    "costGoods": [
+      "sausage",
+      "schnapps"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "artisan": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "b45",
+    "deck": "basic",
+    "name": "Изобретатель",
+    "points": 3,
+    "costGoods": [
+      "sausage",
+      "canned"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "worker": 2
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  }
+]

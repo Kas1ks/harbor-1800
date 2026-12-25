@@ -1,0 +1,549 @@
+[
+  {
+    "id": "a0",
+    "deck": "advanced",
+    "name": "Бухгалтер",
+    "points": 8,
+    "costGoods": [
+      "cigars",
+      "champagne",
+      "glasses"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tuck",
+      "count": 2
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "a1",
+    "deck": "advanced",
+    "name": "Состоялец",
+    "points": 8,
+    "costGoods": [
+      "workClothes",
+      "coffee",
+      "advancedWeapons"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "explore": 3
+    },
+    "effectText": "Жетоны: торговля 0, исследование 3"
+  },
+  {
+    "id": "a2",
+    "deck": "advanced",
+    "name": "Ученый",
+    "points": 8,
+    "costGoods": [
+      "beer",
+      "bulbs",
+      "sewing"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "a3",
+    "deck": "advanced",
+    "name": "Военный",
+    "points": 8,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 6,
+    "effect": {
+      "type": "newWorld",
+      "goods": [
+        "cotton",
+        "coffeeBeans",
+        "cocoa",
+        "rubber",
+        "tobacco",
+        "sugarcane"
+      ]
+    },
+    "effectText": "Один ресурс Нового Света при активации"
+  },
+  {
+    "id": "a4",
+    "deck": "advanced",
+    "name": "Ученый 2",
+    "points": 8,
+    "costGoods": [
+      "schnapps",
+      "watches",
+      "pennyFarthing"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tuck",
+      "count": 2
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "a5",
+    "deck": "advanced",
+    "name": "Начальник",
+    "points": 8,
+    "costGoods": [
+      "soap",
+      "watches",
+      "advancedWeapons"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "explore": 3
+    },
+    "effectText": "Жетоны: торговля 0, исследование 3"
+  },
+  {
+    "id": "a6",
+    "deck": "advanced",
+    "name": "Охотница",
+    "points": 8,
+    "costGoods": [
+      "sausage",
+      "coffee",
+      "furCoat"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "trade": 6
+    },
+    "effectText": "Жетоны: торговля 6, исследование 0"
+  },
+  {
+    "id": "a7",
+    "deck": "advanced",
+    "name": "Начальник 2",
+    "points": 8,
+    "costGoods": [
+      "furCoat",
+      "rum",
+      "carriage"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "a8",
+    "deck": "advanced",
+    "name": "Инспектор",
+    "points": 8,
+    "costGoods": [
+      "cigars",
+      "pennyFarthing",
+      "rum"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tuck",
+      "count": 2
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "a9",
+    "deck": "advanced",
+    "name": "Директор",
+    "points": 8,
+    "costGoods": [
+      "workClothes",
+      "rum",
+      "furCoat"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "trade": 6
+    },
+    "effectText": "Жетоны: торговля 6, исследование 0"
+  },
+  {
+    "id": "a10",
+    "deck": "advanced",
+    "name": "Полковник",
+    "points": 8,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 6,
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "a11",
+    "deck": "advanced",
+    "name": "Офицер",
+    "points": 8,
+    "costGoods": [
+      "goods",
+      "sewing",
+      "carriage"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "explore": 3
+    },
+    "effectText": "Жетоны: торговля 0, исследование 3"
+  },
+  {
+    "id": "a12",
+    "deck": "advanced",
+    "name": "Ветеран",
+    "points": 8,
+    "costGoods": [
+      "steel",
+      "cigars",
+      "pennyFarthing"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "a13",
+    "deck": "advanced",
+    "name": "Полковник 2",
+    "points": 8,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 6,
+    "effect": {
+      "type": "tuck",
+      "count": 2
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "a14",
+    "deck": "advanced",
+    "name": "Меценат",
+    "points": 8,
+    "costGoods": [
+      "cigars",
+      "furCoat",
+      "carriage"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "a15",
+    "deck": "advanced",
+    "name": "Судовладелец",
+    "points": 8,
+    "costGoods": [
+      "canned",
+      "watches",
+      "glasses"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "a16",
+    "deck": "advanced",
+    "name": "Наемница",
+    "points": 8,
+    "costGoods": [
+      "coal",
+      "champagne",
+      "bulbs"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "newWorld",
+      "goods": [
+        "cotton",
+        "coffeeBeans",
+        "cocoa",
+        "rubber",
+        "tobacco",
+        "sugarcane"
+      ]
+    },
+    "effectText": "Один ресурс Нового Света при активации"
+  },
+  {
+    "id": "a17",
+    "deck": "advanced",
+    "name": "Леди",
+    "points": 8,
+    "costGoods": [
+      "bread",
+      "cigars",
+      "champagne"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "worker",
+        "artisan"
+      ],
+      "count": 3
+    },
+    "effectText": "До 3 бесплатных улучшений: Рабочий, Ремесленник"
+  },
+  {
+    "id": "a18",
+    "deck": "advanced",
+    "name": "Мистер",
+    "points": 8,
+    "costGoods": [
+      "rum",
+      "bulbs",
+      "gramophone"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "a19",
+    "deck": "advanced",
+    "name": "Ученый 3",
+    "points": 8,
+    "costGoods": [
+      "canned",
+      "glasses",
+      "carriage"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "a20",
+    "deck": "advanced",
+    "name": "Пират",
+    "points": 8,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 6,
+    "effect": {
+      "type": "tuck",
+      "count": 2
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "a21",
+    "deck": "advanced",
+    "name": "Майор",
+    "points": 8,
+    "costGoods": [
+      "bricks",
+      "gramophone",
+      "coffee"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "trade": 6
+    },
+    "effectText": "Жетоны: торговля 6, исследование 0"
+  },
+  {
+    "id": "a22",
+    "deck": "advanced",
+    "name": "Писарь",
+    "points": 8,
+    "costGoods": [
+      "sewing",
+      "coffee",
+      "bulbs"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "a23",
+    "deck": "advanced",
+    "name": "Собственик",
+    "points": 8,
+    "costGoods": [
+      "bread",
+      "chocolate",
+      "gramophone"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "a24",
+    "deck": "advanced",
+    "name": "Директор 2",
+    "points": 8,
+    "costGoods": [
+      "soap",
+      "coffee",
+      "carriage"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "worker",
+        "artisan"
+      ],
+      "count": 3
+    },
+    "effectText": "До 3 бесплатных улучшений: Рабочий, Ремесленник"
+  },
+  {
+    "id": "a25",
+    "deck": "advanced",
+    "name": "Иследователь",
+    "points": 8,
+    "costGoods": [],
+    "costCubes": {},
+    "costExplore": 6,
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "a26",
+    "deck": "advanced",
+    "name": "Политик",
+    "points": 8,
+    "costGoods": [
+      "champagne",
+      "coffee",
+      "gramophone"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tuck",
+      "count": 2
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "a27",
+    "deck": "advanced",
+    "name": "Владелец",
+    "points": 8,
+    "costGoods": [
+      "schnapps",
+      "chocolate",
+      "coffee"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "a28",
+    "deck": "advanced",
+    "name": "Моряк 2",
+    "points": 8,
+    "costGoods": [
+      "pennyFarthing",
+      "bulbs"
+    ],
+    "costCubes": {
+      "artisan": 1
+    },
+    "effect": {
+      "type": "tokens",
+      "explore": 2
+    },
+    "effectText": "Жетоны: торговля 0, исследование 2"
+  },
+  {
+    "id": "a29",
+    "deck": "advanced",
+    "name": "Врач 2",
+    "points": 8,
+    "costGoods": [
+      "sewing",
+      "windows"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "a30",
+    "deck": "advanced",
+    "name": "Учитель 2",
+    "points": 8,
+    "costGoods": [
+      "gramophone",
+      "steel"
+    ],
+    "costCubes": {},
+    "costExplore": 1,
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "worker",
+        "artisan"
+      ],
+      "count": 2
+    },
+    "effectText": "До 2 бесплатных улучшений: Рабочий, Ремесленник"
+  },
+  {
+    "id": "a31",
+    "deck": "advanced",
+    "name": "Ювелир 2",
+    "points": 8,
+    "costGoods": [
+      "motor",
+      "coal"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "investor": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  }
+]

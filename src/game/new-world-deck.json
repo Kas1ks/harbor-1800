@@ -1,0 +1,425 @@
+[
+  {
+    "id": "n0",
+    "deck": "newWorld",
+    "name": "Островитянин 1",
+    "points": 5,
+    "costGoods": [
+      "workClothes",
+      "watches"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "n1",
+    "deck": "newWorld",
+    "name": "Островитянин 2",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "soap"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "tuck",
+      "count": 2
+    },
+    "effectText": "Убрать до 2 карт с руки только в этот ход"
+  },
+  {
+    "id": "n2",
+    "deck": "newWorld",
+    "name": "Островитянин 3",
+    "points": 5,
+    "costGoods": [
+      "chocolate",
+      "cocoa"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "gold",
+      "amount": 3
+    },
+    "effectText": "Получить 3 золота"
+  },
+  {
+    "id": "n3",
+    "deck": "newWorld",
+    "name": "Островитянин 4",
+    "points": 5,
+    "costGoods": [
+      "coffee",
+      "coffeeBeans"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "tokens",
+      "explore": 2
+    },
+    "effectText": "Жетоны: торговля 0, исследование 2"
+  },
+  {
+    "id": "n4",
+    "deck": "newWorld",
+    "name": "Островитянин 5",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "cotton"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "n5",
+    "deck": "newWorld",
+    "name": "Островитянин 6",
+    "points": 5,
+    "costGoods": [
+      "rubber",
+      "steel"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "worker",
+        "artisan"
+      ],
+      "count": 2
+    },
+    "effectText": "До 2 бесплатных улучшений: Рабочий, Ремесленник"
+  },
+  {
+    "id": "n6",
+    "deck": "newWorld",
+    "name": "Островитянин 7",
+    "points": 5,
+    "costGoods": [
+      "rum",
+      "cigars"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "worker": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "n7",
+    "deck": "newWorld",
+    "name": "Островитянин 8",
+    "points": 5,
+    "costGoods": [
+      "chocolate",
+      "coffee"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "n8",
+    "deck": "newWorld",
+    "name": "Островитянин 9",
+    "points": 5,
+    "costGoods": [
+      "rum",
+      "sugarcane"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "newWorld",
+      "goods": [
+        "sugarcane",
+        "tobacco",
+        "cocoa"
+      ]
+    },
+    "effectText": "Один ресурс Нового Света при активации"
+  },
+  {
+    "id": "n9",
+    "deck": "newWorld",
+    "name": "Островитянин 10",
+    "points": 5,
+    "costGoods": [
+      "cigars",
+      "tobacco"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "newWorld",
+      "goods": [
+        "coffeeBeans",
+        "cotton",
+        "rubber"
+      ]
+    },
+    "effectText": "Один ресурс Нового Света при активации"
+  },
+  {
+    "id": "n10",
+    "deck": "newWorld",
+    "name": "Островитянин 11",
+    "points": 5,
+    "costGoods": [
+      "chocolate",
+      "cocoa"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "gold",
+      "amount": 3
+    },
+    "effectText": "Получить 3 золота"
+  },
+  {
+    "id": "n11",
+    "deck": "newWorld",
+    "name": "Островитянин 12",
+    "points": 5,
+    "costGoods": [
+      "coffee",
+      "coffeeBeans"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "explore": 2
+    },
+    "effectText": "Жетоны: торговля 0, исследование 2"
+  },
+  {
+    "id": "n12",
+    "deck": "newWorld",
+    "name": "Островитянин 13",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "cotton"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "n13",
+    "deck": "newWorld",
+    "name": "Островитянин 14",
+    "points": 5,
+    "costGoods": [
+      "rubber",
+      "steel"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "worker",
+        "artisan"
+      ],
+      "count": 2
+    },
+    "effectText": "До 2 бесплатных улучшений: Рабочий, Ремесленник"
+  },
+  {
+    "id": "n14",
+    "deck": "newWorld",
+    "name": "Островитянин 15",
+    "points": 5,
+    "costGoods": [
+      "rum",
+      "cigars"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "worker": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "n15",
+    "deck": "newWorld",
+    "name": "Островитянин 16",
+    "points": 5,
+    "costGoods": [
+      "chocolate",
+      "coffee"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  },
+  {
+    "id": "n16",
+    "deck": "newWorld",
+    "name": "Островитянин 17",
+    "points": 5,
+    "costGoods": [
+      "rum",
+      "sugarcane"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "newWorld",
+      "goods": [
+        "sugarcane",
+        "tobacco",
+        "cocoa"
+      ]
+    },
+    "effectText": "Один ресурс Нового Света при активации"
+  },
+  {
+    "id": "n17",
+    "deck": "newWorld",
+    "name": "Островитянин 18",
+    "points": 5,
+    "costGoods": [
+      "cigars",
+      "tobacco"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "newWorld",
+      "goods": [
+        "coffeeBeans",
+        "cotton",
+        "rubber"
+      ]
+    },
+    "effectText": "Один ресурс Нового Света при активации"
+  },
+  {
+    "id": "n18",
+    "deck": "newWorld",
+    "name": "Островитянин 19",
+    "points": 5,
+    "costGoods": [
+      "chocolate",
+      "cocoa"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "gold",
+      "amount": 3
+    },
+    "effectText": "Получить 3 золота"
+  },
+  {
+    "id": "n19",
+    "deck": "newWorld",
+    "name": "Островитянин 20",
+    "points": 5,
+    "costGoods": [
+      "coffee",
+      "coffeeBeans"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "tokens",
+      "explore": 2
+    },
+    "effectText": "Жетоны: торговля 0, исследование 2"
+  },
+  {
+    "id": "n20",
+    "deck": "newWorld",
+    "name": "Островитянин 21",
+    "points": 5,
+    "costGoods": [
+      "cottonCloth",
+      "cotton"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "expedition",
+      "count": 2
+    },
+    "effectText": "Взять 2 карты экспедиции"
+  },
+  {
+    "id": "n21",
+    "deck": "newWorld",
+    "name": "Островитянин 22",
+    "points": 5,
+    "costGoods": [
+      "rubber",
+      "steel"
+    ],
+    "costCubes": {},
+    "costTrade": 1,
+    "effect": {
+      "type": "upgrade",
+      "tiers": [
+        "worker",
+        "artisan"
+      ],
+      "count": 2
+    },
+    "effectText": "До 2 бесплатных улучшений: Рабочий, Ремесленник"
+  },
+  {
+    "id": "n22",
+    "deck": "newWorld",
+    "name": "Островитянин 23",
+    "points": 5,
+    "costGoods": [
+      "rum",
+      "cigars"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "cubes",
+      "cubes": {
+        "worker": 1
+      }
+    },
+    "effectText": "Получить жителей и карты"
+  },
+  {
+    "id": "n23",
+    "deck": "newWorld",
+    "name": "Островитянин 24",
+    "points": 5,
+    "costGoods": [
+      "chocolate",
+      "coffee"
+    ],
+    "costCubes": {},
+    "effect": {
+      "type": "extraAction"
+    },
+    "effectText": "Дополнительное действие в этот ход"
+  }
+]

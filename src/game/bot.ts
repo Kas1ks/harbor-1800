@@ -34,6 +34,7 @@ function playable(state: GameState, p: PlayerState) {
       cubes: card.costCubes,
       trade: card.costTrade ?? 0,
       explore: card.costExplore ?? 0,
+      expedition: card.costExpedition ?? 0,
       gold: 0,
     }).ok)
     .sort((a, b) => b.points - a.points);
