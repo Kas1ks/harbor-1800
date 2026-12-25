@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { CARD_BY_ID, GOOD_NAME, INDUSTRIES, INDUSTRY_BY_ID, OBJECTIVE_BY_ID, OLD_WORLD_BY_ID, NEW_WORLD_BY_ID, SHIPS, SHIPYARD_BY_ID, SHIP_BY_ID, SHIPYARDS } from "@/game/data";
-import type { GameAction, GameState, PlayerState } from "@/game/types";
-import { TIER_LABEL } from "@/game/types";
+import { CARD_BY_ID, GOODS, INDUSTRIES, INDUSTRY_BY_ID, OBJECTIVE_BY_ID, OLD_WORLD_BY_ID, NEW_WORLD_BY_ID, SHIPS, SHIPYARD_BY_ID, SHIP_BY_ID, SHIPYARDS } from "@/game/data";
+import { GoodIcons, IconLegend, TierIcon, TokenIcon, TokenIcons } from "@/game/icons";
+import type { CardDef, GameAction, GameState, PlayerState, Tier } from "@/game/types";
+import { TIERS } from "@/game/types";
 
 export default function RoomPage() {
   const params = useParams<{ code: string }>();
@@ -112,10 +113,14 @@ export default function RoomPage() {
           </aside>
           <section className="panel">
             <PlayerBoard player={me} selectedCell={cell} onCell={setCell} />
-            <p>Золото: {me.gold}. Торговля и исследование считаются на кораблях.</p>
             <div className="row">
-              {(["farmer", "worker", "artisan", "engineer", "investor"] as const).map((tier) => (
-                <span key={tier}>{TIER_LABEL[tier]}: {me.home[tier]} дома / {me.exhausted[tier]} устали</span>
+              <span className="stat"><TokenIcon kind="gold" /> {me.gold}</span>
+              <span className="stat"><TokenIcon kind="trade" /> на кораблях</span>
+              <span className="stat"><TokenIcon kind="explore" /> на кораблях</span>
+            </div>
+            <div className="row">
+              {TIERS.map((tier) => (
+                <span className="stat" key={tier}><TierIcon tier={tier} /> {me.home[tier]} / {me.exhausted[tier]}</span>
               ))}
             </div>
             <h3>Рука</h3>
@@ -127,7 +132,7 @@ export default function RoomPage() {
                   <button key={id} className={`card ${selected === id ? "selected" : ""}`} onClick={() => setSelected(id)}>
                     <b>{card.name}</b>
                     <div>{card.points} очк.</div>
-                    <div>{card.costGoods.map((g) => GOOD_NAME[g]).join(", ")}</div>
+                    <CardCost card={card} />
                     <div>{card.effectText}</div>
                   </button>
                 );
@@ -138,6 +143,7 @@ export default function RoomPage() {
               {me.played.map((card) => (
                 <div className="card" key={card.uid}>
                   <b>{CARD_BY_ID[card.defId]?.name ?? "Бонус"}</b>
+                  {CARD_BY_ID[card.defId] && <CardCost card={CARD_BY_ID[card.defId]} />}
                   <div>{card.activated ? "активирована" : "можно активировать"}</div>
                   {!card.activated && myTurn && <button onClick={() => {
                     const effect = CARD_BY_ID[card.defId]?.effect;
@@ -148,20 +154,22 @@ export default function RoomPage() {
             </div>
             <h3>Острова</h3>
             <p>Старый Свет: {me.oldWorld.map((id) => OLD_WORLD_BY_ID[id]?.name).join(", ") || "нет"}</p>
-            <p>Новый Свет: {me.newWorld.map((id) => `${NEW_WORLD_BY_ID[id]?.name} (${NEW_WORLD_BY_ID[id]?.goods.map((g) => GOOD_NAME[g]).join(", ")})`).join("; ") || "нет"}</p>
+            <p>Новый Свет: {me.newWorld.length === 0 ? "нет" : me.newWorld.map((id) => (
+              <span className="stat" key={id}>{NEW_WORLD_BY_ID[id]?.name} <GoodIcons goods={NEW_WORLD_BY_ID[id]?.goods ?? []} /></span>
+            ))}</p>
             <p>Экспедиции: {me.expeditions.length}</p>
             <div className="row">
               <button disabled={!myTurn || !selected} onClick={() => act({ type: "play", cardUid: selected, pay: {} })}>Разыграть карту</button>
               <button disabled={!myTurn || !selected} onClick={() => act({ type: "swap", cardUids: [selected] })}>Обменять карту</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["farmer"], pay: {} })}>Нанять фермера</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["worker"], pay: {} })}>Нанять рабочего</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["artisan"], pay: {} })}>Нанять ремесленника</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["engineer"], pay: {} })}>Нанять инженера</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["investor"], pay: {} })}>Нанять инвестора</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "farmer", from: "home" }], pay: {} })}>Фермер → рабочий</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "worker", from: "home" }], pay: {} })}>Рабочий → ремесленник</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "artisan", from: "home" }], pay: {} })}>Ремесленник → инженер</button>
-              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "engineer", from: "home" }], pay: {} })}>Инженер → инвестор</button>
+              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["farmer"], pay: {} })}><TierIcon tier="farmer" /> Нанять</button>
+              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["worker"], pay: {} })}><TierIcon tier="worker" /> Нанять</button>
+              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["artisan"], pay: {} })}><TierIcon tier="artisan" /> Нанять</button>
+              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["engineer"], pay: {} })}><TierIcon tier="engineer" /> Нанять</button>
+              <button disabled={!myTurn} onClick={() => act({ type: "hire", tiers: ["investor"], pay: {} })}><TierIcon tier="investor" /> Нанять</button>
+              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "farmer", from: "home" }], pay: {} })}><TierIcon tier="farmer" /> → <TierIcon tier="worker" /></button>
+              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "worker", from: "home" }], pay: {} })}><TierIcon tier="worker" /> → <TierIcon tier="artisan" /></button>
+              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "artisan", from: "home" }], pay: {} })}><TierIcon tier="artisan" /> → <TierIcon tier="engineer" /></button>
+              <button disabled={!myTurn} onClick={() => act({ type: "upgrade", steps: [{ tier: "engineer", from: "home" }], pay: {} })}><TierIcon tier="engineer" /> → <TierIcon tier="investor" /></button>
               <button disabled={!myTurn} onClick={() => act({ type: "oldWorld", pay: {} })}>Старый Свет</button>
               <button disabled={!myTurn} onClick={() => act({ type: "newWorld" })}>Новый Свет</button>
               <button disabled={!myTurn} onClick={() => act({ type: "expedition" })}>Экспедиция</button>
@@ -172,16 +180,20 @@ export default function RoomPage() {
             <div className="row">
               {market.map((item) => (
                 <button key={item.id} disabled={!myTurn || !cell} onClick={() => act({ type: "expandIndustry", industryId: item.id, cellId: cell, pay: {} })}>
-                  {item.name}: {item.cost.map((g) => GOOD_NAME[g]).join(", ") || "бесплатно"}
+                  <span className="stat">{item.name} {item.cost.length ? <GoodIcons goods={item.cost} /> : "бесплатно"}</span>
                 </button>
               ))}
             </div>
             <div className="row" style={{ marginTop: 8 }}>
               {SHIPYARDS.map((yard) => (
-                <button key={yard.id} disabled={!myTurn || !cell} onClick={() => act({ type: "expandShipyard", shipyardId: yard.id, cellId: cell, pay: {} })}>{yard.name}</button>
+                <button key={yard.id} disabled={!myTurn || !cell} onClick={() => act({ type: "expandShipyard", shipyardId: yard.id, cellId: cell, pay: {} })}>
+                  <span className="stat">{yard.name} {yard.cost.length ? <GoodIcons goods={yard.cost} /> : "бесплатно"}</span>
+                </button>
               ))}
               {SHIPS.map((ship) => (
-                <button key={ship.id} disabled={!myTurn || !cell} onClick={() => act({ type: "expandShips", ships: [{ shipId: ship.id, cellId: cell }], pay: {} })}>{ship.name}</button>
+                <button key={ship.id} disabled={!myTurn || !cell} onClick={() => act({ type: "expandShips", ships: [{ shipId: ship.id, cellId: cell }], pay: {} })}>
+                  <span className="stat">{ship.name} <GoodIcons goods={ship.cost} /></span>
+                </button>
               ))}
             </div>
             <div className="row">
@@ -189,6 +201,8 @@ export default function RoomPage() {
                 <button key={id} disabled={!myTurn} onClick={() => act({ type: "objective", objectiveId: id, cardUid: selected || undefined })}>{OBJECTIVE_BY_ID[id].name}</button>
               ))}
             </div>
+            <h3>Иконки</h3>
+            <IconLegend goods={GOODS} />
             <h3>Соперники</h3>
             {state.players.filter((p) => p.seat !== seat).map((p) => (
               <p key={p.seat}>{p.name}: рука {p.hand.length}, сыграно {p.played.length}, золото {p.gold}, построек {p.tiles.length}</p>
@@ -203,6 +217,18 @@ export default function RoomPage() {
         </div>
       )}
     </main>
+  );
+}
+
+function CardCost({ card }: { card: CardDef }) {
+  const cubes = TIERS.flatMap((tier) => Array.from({ length: card.costCubes[tier] ?? 0 }, () => tier));
+  return (
+    <div className="icons">
+      <GoodIcons goods={card.costGoods} />
+      {cubes.map((tier, index) => <TierIcon key={`${tier}-${index}`} tier={tier as Tier} />)}
+      <TokenIcons kind="trade" count={card.costTrade ?? 0} />
+      <TokenIcons kind="explore" count={card.costExplore ?? 0} />
+    </div>
   );
 }
 

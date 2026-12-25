@@ -111,7 +111,7 @@ export function chooseBotAction(state: GameState): GameAction {
   const explore = p.tiles.filter((t) => t.shipKind === "explore").reduce((s, t) => s + (t.tokens ?? 0), 0) + p.bonusExplore;
   if (!emptyLand(p) && explore >= p.oldWorld.length + 1 && p.oldWorld.length < 4) return { type: "oldWorld", pay: {} };
   if (explore >= p.oldWorld.length + 1 && p.oldWorld.length < 4 && p.tiles.length > 8) return { type: "oldWorld", pay: {} };
-  const wantsNewWorld = p.hand.some((id) => CARD_BY_ID[id].costGoods.some((good) => ["rum", "cigars", "chocolate", "coffee", "cottonCloth", "sugar", "sugarcane", "tobacco", "cocoa", "coffeeBeans", "cotton", "rubber"].includes(good)));
+  const wantsNewWorld = p.hand.some((id) => CARD_BY_ID[id].costGoods.some((good) => ["rum", "cigars", "chocolate", "coffee", "cottonCloth", "sugarcane", "tobacco", "cocoa", "coffeeBeans", "cotton", "rubber"].includes(good)));
   if (wantsNewWorld && p.newWorld.length < 4 && explore >= p.newWorld.length + 1) return { type: "newWorld" };
   if (explore >= p.newWorld.length + 1 && p.newWorld.length < 2) return { type: "newWorld" };
   if (explore >= 2) return { type: "expedition" };

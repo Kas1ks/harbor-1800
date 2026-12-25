@@ -32,4 +32,12 @@ a { color: #f0d7a8; }
 .log { max-height: 180px; overflow: auto; font-size: 13px; }
 .error { color: #8d2d2d; }
 .ok { color: #1d5b3a; }
+.icon { width: 28px; height: 28px; display: inline-block; vertical-align: middle; flex: 0 0 auto; }
+.icons { display: inline-flex; gap: 3px; flex-wrap: wrap; align-items: center; }
+.stat { display: inline-flex; gap: 6px; align-items: center; }
+.panel h1 { margin-top: 0; }
+.legend { display: grid; gap: 10px; }
+.legend-item { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; background: #fffaf1; border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; }
+button .icon { width: 22px; height: 22px; }
+button .stat { color: inherit; }
 @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } .hero h1 { font-size: 30px; } }

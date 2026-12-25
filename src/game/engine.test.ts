@@ -13,10 +13,10 @@ assert(lobby.players[0].hand.length === 9, "стартовая рука 9 кар
 assert(lobby.players[0].home.farmer === 4, "4 фермера");
 
 const timberPlan = planPayment(lobby, 0, { goods: ["timber"], cubes: {}, trade: 0, explore: 0, gold: 0 });
-assert(timberPlan.ok, "доски можно произвести");
+assert(timberPlan.ok, "древесину можно произвести");
 
-const state = applyAction(lobby, 0, { type: "expandIndustry", industryId: "grain", cellId: "h-land-3", pay: {} });
-assert(state.players[0].tiles.some((t) => t.defId === "grain"), "зерновая ферма построена");
+const state = applyAction(lobby, 0, { type: "expandIndustry", industryId: "bread", cellId: "h-land-3", pay: {} });
+assert(state.players[0].tiles.some((t) => t.defId === "bread"), "хлеб построен");
 
 const bots = createLobby(3, "Хост", 11);
 startGame(bots);
