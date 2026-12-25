@@ -24,16 +24,72 @@ a { color: #f0d7a8; }
 .panel { background: var(--paper); color: var(--ink); border-radius: 14px; padding: 14px; }
 .grid { display: grid; grid-template-columns: 280px 1fr; gap: 14px; margin-top: 14px; }
 .island { display: grid; gap: 8px; }
+.island-mat {
+  padding: 10px;
+  border-radius: 14px;
+  border: 2px solid #8a6a3a;
+  background:
+    linear-gradient(180deg, #8eb4c4 0%, #b7cfd8 28%, #dcc9a0 58%, #c5b07a 100%);
+  box-shadow: inset 0 0 0 1px #f0e2c4, 0 8px 18px rgba(10, 28, 32, 0.18);
+}
 .island-row { display: grid; grid-template-columns: 52px 1fr; gap: 6px; align-items: stretch; }
-.island-row-label { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: #6b6254; display: flex; align-items: center; }
-.island-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
-.cell { min-height: 64px; border-radius: 8px; padding: 6px; font-size: 12px; background: #e7f0ea; border: 1px solid #c9d7cf; }
-.cell.sea { background: #d5e4ea; }
-.cell.coast { background: #efe4cc; }
-.cell button, .cell-body { width: 100%; height: 100%; background: transparent; color: inherit; padding: 0; text-align: left; display: grid; gap: 4px; align-content: start; }
-.cell.selected { outline: 2px solid var(--brass); }
-.cell-label { display: inline-flex; gap: 4px; align-items: center; }
-.workplace { opacity: 0.85; }
+.island-row.sea { background: rgba(46, 92, 112, 0.16); border-radius: 10px; padding: 4px; }
+.island-row.coast { background: rgba(168, 132, 72, 0.16); border-radius: 10px; padding: 4px; }
+.island-row.land { background: rgba(90, 112, 62, 0.16); border-radius: 10px; padding: 4px; }
+.island-row-label {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #3d3424;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+}
+.island-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.cell {
+  min-height: 78px;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  padding: 5px;
+  font-size: 12px;
+  background: rgba(244, 239, 228, 0.55);
+  border: 1px dashed #8a7a58;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.cell.sea { background: rgba(213, 228, 234, 0.72); border-color: #6f93a3; }
+.cell.coast { background: rgba(239, 228, 204, 0.78); border-color: #b89a62; }
+.cell.land { background: rgba(231, 240, 234, 0.78); border-color: #7d9478; }
+.cell.filled { border-style: solid; background: #fffaf1; }
+.cell.sea.filled { background: #eaf4f7; }
+.cell.coast.filled { background: #f7f0df; }
+.cell.land.filled { background: #f3f8f4; }
+.cell button, .cell-body {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  text-align: center;
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  justify-items: center;
+  border-radius: 8px;
+}
+.cell.selected { outline: 2px solid var(--brass); outline-offset: 1px; }
+.cell-kind {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b6254;
+}
+.cell-token { display: grid; place-items: center; }
+.cell-workers { display: inline-flex; gap: 3px; align-items: center; justify-content: center; }
+.cell .icons { justify-content: center; }
+.workplace { opacity: 0.38; }
+.workplace.filled { opacity: 1; }
+.island .icon { width: 28px; height: 28px; }
+.island.readonly .cell { cursor: default; }
 .market h3, .market h4, .supply-board h3, .table-player h2, .table-player h3, .table-log h2, .rival-strip h2, .rival-view h2, .rival-view h3, .hand h3, .action-bar h3 { margin: 0 0 8px; }
 .market h4 { margin: 10px 0 6px; }
 .market p { margin: 0 0 8px; font-size: 13px; }
@@ -187,11 +243,10 @@ button .stat { color: inherit; }
   align-items: start;
 }
 .rival-view-island, .rival-view-side { min-width: 0; }
-.rival-view .cell { min-height: 58px; padding: 5px; font-size: 12px; }
 .rival-view .island { gap: 6px; }
 .rival-view .island-row { grid-template-columns: 48px 1fr; }
-.rival-view .island-cells { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 .rival-view .icon { width: 16px; height: 16px; }
+.rival-view .island .icon { width: 26px; height: 26px; }
 .rival-view .card { min-width: 108px; max-width: 140px; padding: 5px; font-size: 11px; }
 .rival-hand-backs { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .card-back {
@@ -247,10 +302,12 @@ button .stat { color: inherit; }
 .table-field .market-stack.empty { opacity: 0.45; }
 .table-field .market-stack.dim { opacity: 0.38; }
 .table-field .row { gap: 3px; }
-.table-player .cell { min-height: 42px; padding: 3px; font-size: 11px; }
 .table-player .island { gap: 4px; }
+.table-player .island-mat { padding: 8px; }
 .table-player .island-row { grid-template-columns: 44px 1fr; }
-.table-player .island-cells { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.table-player .island-cells { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+.table-player .cell { min-height: 68px; padding: 4px; font-size: 11px; }
+.table-player .island .icon { width: 24px; height: 24px; }
 .table-hand .cards { max-height: 78px; }
 .table-hand .card { min-width: 108px; max-width: 132px; padding: 5px; font-size: 11px; }
 .table-hand .card div:last-child { display: none; }
@@ -331,21 +388,11 @@ button .stat { color: inherit; }
   }
   .player-side { order: -1; }
   .player-stock { margin: 0; }
-  .table-player .cell { min-height: 52px; padding: 4px; font-size: 11px; }
   .table-player .island-cells,
   .rival-view .island-cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .table-player .cell-label,
-  .rival-view .cell-label {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px;
-    white-space: normal;
-    line-height: 1.15;
-    hyphens: auto;
-    overflow-wrap: break-word;
-  }
-  .table-player .cell, .rival-view .cell { min-height: 62px; font-size: 10px; }
+  .table-player .cell, .rival-view .cell { min-height: 70px; font-size: 10px; padding: 4px; }
+  .table-player .island .icon, .rival-view .island .icon { width: 22px; height: 22px; }
+  .table-player .cell-kind, .rival-view .cell-kind { font-size: 10px; }
   .table-supply p { display: none; }
   .world-plaques { grid-template-columns: 1fr; }
   .mobile-build-hint {
@@ -447,5 +494,5 @@ button .stat { color: inherit; }
     padding: 12px;
   }
   .rival-view-body { grid-template-columns: 1fr; }
-  .rival-view .cell { min-height: 58px; padding: 4px; font-size: 11px; }
+  .rival-view .cell { min-height: 70px; padding: 4px; font-size: 11px; }
 }
