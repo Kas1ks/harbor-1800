@@ -1,23 +1,28 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { GOOD_NAME, INDUSTRIES, SHIPS, SHIPYARDS } from "@/game/data";
-import { GoodIcon, GoodIcons } from "@/game/icons";
+import { GOOD_NAME, INDUSTRY_BY_ID, MARKET_BOARD, SHIP_BY_ID, SHIPYARD_BY_ID } from "@/game/data";
+import { GoodIcons } from "@/game/icons";
 import type { CellKind, Supply } from "@/game/types";
+import { IndustryTile } from "@/components/table/IndustryTile";
 
 const LEVEL = ["", "I", "II", "III"] as const;
 
 export function Market({
   supply,
   selectedKind,
+  selectedEmpty,
   canBuild,
+  shipSlotsLeft,
   onIndustry,
   onShipyard,
   onShip,
 }: {
   supply: Supply;
   selectedKind: CellKind | null;
+  selectedEmpty: boolean;
   canBuild: boolean;
+  shipSlotsLeft: number;
   onIndustry: (industryId: string) => void;
   onShipyard: (shipyardId: string) => void;
   onShip: (shipId: string) => void;
@@ -25,78 +30,74 @@ export function Market({
   return (
     <div className="market">
       <h3>Рынок построек</h3>
-      <p>Сначала выберите клетку на острове, затем жетон. Остаток на стопке общий для всех игроков.</p>
-      <h4>Производства</h4>
-      <div className="market-grid">
-        {INDUSTRIES.map((item) => {
-          const remaining = supply.industries[item.id] ?? 0;
-          const fits = selectedKind === "land" || selectedKind === "coast";
-          return (
-            <MarketToken
-              key={item.id}
-              name={item.name}
-              cost={item.cost}
-              remaining={remaining}
-              selectedKind={selectedKind}
-              canBuild={canBuild}
-              fits={fits}
-              onClick={() => onIndustry(item.id)}
-            >
-              <span className="market-mark">
-                <GoodIcon id={item.output} />
-              </span>
-            </MarketToken>
-          );
-        })}
-      </div>
-      <div className="market-fleet">
-        <h4>Верфи</h4>
-        <div className="market-grid market-grid-yards">
-          {SHIPYARDS.map((yard) => {
-            const remaining = supply.shipyards[yard.id] ?? 0;
-            const fits = selectedKind === "coast";
-            return (
-              <MarketToken
-                key={yard.id}
-                name={yard.name}
-                cost={yard.cost}
-                remaining={remaining}
-                selectedKind={selectedKind}
-                canBuild={canBuild}
-                fits={fits}
-                onClick={() => onShipyard(yard.id)}
-              >
-                <span className="market-mark">
-                  <YardMark />
-                  <span className="market-level">{LEVEL[yard.strength]}</span>
-                </span>
-              </MarketToken>
-            );
-          })}
-        </div>
-        <h4>Корабли</h4>
-        <div className="market-grid market-grid-ships">
-          {SHIPS.map((ship) => {
-            const remaining = supply.ships[ship.id] ?? 0;
-            const fits = selectedKind === "sea";
-            return (
-              <MarketToken
-                key={ship.id}
-                name={ship.name}
-                cost={ship.cost}
-                remaining={remaining}
-                selectedKind={selectedKind}
-                canBuild={canBuild}
-                fits={fits}
-                onClick={() => onShip(ship.id)}
-              >
-                <span className="market-mark">
-                  <ShipMark kind={ship.kind} />
-                  <span className="market-level">{LEVEL[ship.strength]}</span>
-                </span>
-              </MarketToken>
-            );
-          })}
+      <p>Строительство: одно здание сразу или несколько кораблей. Корабль ставится на свободное море, лимит — число верфей. Остаток на стопке общий для всех игроков.</p>
+      <div className="market-board-scroll">
+        <div className="market-board">
+          {MARKET_BOARD.flatMap((row, rowIndex) =>
+            row.map((cell, columnIndex) => {
+              const key = `${rowIndex}-${columnIndex}`;
+              if (cell.kind === "industry") {
+                const item = INDUSTRY_BY_ID[cell.id];
+                const remaining = supply.industries[item.id] ?? 0;
+                const fits = selectedKind === "land" || selectedKind === "coast";
+                const costText = item.cost.length ? item.cost.map((id) => GOOD_NAME[id] ?? id).join(", ") : "бесплатно";
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`${tokenClass(remaining, selectedKind, fits)} industry`}
+                    disabled={!canBuild || remaining <= 0}
+                    title={`${item.name}. ${costText}. Осталось ${remaining}`}
+                    aria-label={`${item.name}. ${costText}. Осталось ${remaining}`}
+                    onClick={() => onIndustry(item.id)}
+                  >
+                    <IndustryTile industry={item} side="blueprint" remaining={remaining} />
+                  </button>
+                );
+              }
+              if (cell.kind === "shipyard") {
+                const yard = SHIPYARD_BY_ID[cell.id];
+                const remaining = supply.shipyards[yard.id] ?? 0;
+                return (
+                  <MarketToken
+                    key={key}
+                    name={yard.name}
+                    cost={yard.cost}
+                    remaining={remaining}
+                    selectedKind={selectedKind}
+                    canBuild={canBuild}
+                    fits={selectedKind === "coast"}
+                    onClick={() => onShipyard(yard.id)}
+                  >
+                    <span className="market-mark">
+                      <YardMark />
+                      <span className="market-level">{LEVEL[yard.strength]}</span>
+                    </span>
+                  </MarketToken>
+                );
+              }
+              const ship = SHIP_BY_ID[cell.id];
+              const remaining = supply.ships[ship.id] ?? 0;
+              const fits = selectedKind === "sea" && selectedEmpty && shipSlotsLeft > 0;
+              return (
+                <MarketToken
+                  key={key}
+                  name={ship.name}
+                  cost={ship.cost}
+                  remaining={remaining}
+                  selectedKind={selectedKind}
+                  canBuild={canBuild && shipSlotsLeft > 0}
+                  fits={fits}
+                  onClick={() => onShip(ship.id)}
+                >
+                  <span className="market-mark">
+                    <ShipMark kind={ship.kind} />
+                    <span className="market-level">{LEVEL[ship.strength]}</span>
+                  </span>
+                </MarketToken>
+              );
+            }),
+          )}
         </div>
       </div>
     </div>

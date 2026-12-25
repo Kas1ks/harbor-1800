@@ -40,8 +40,6 @@ export function SupplyBoard({
 }) {
   return (
     <div className="supply-board">
-      <h3>Общий запас</h3>
-
       <section className="supply-section" aria-label="Жители">
         <h4>Жители</h4>
         <div className="supply-residents">

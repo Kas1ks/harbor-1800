@@ -12,6 +12,8 @@ export default function NewWorldCardsPage() {
       links={[
         { href: "/cards", label: "Колода зелёных и синих" },
         { href: "/cards/advanced", label: "Колода красных, фиолетовых и бирюзовых" },
+        { href: "/tiles", label: "Острова Старого и Нового Света" },
+        { href: "/objectives", label: "Колода заданий" },
       ]}
     />
   );

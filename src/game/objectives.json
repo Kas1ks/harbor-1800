@@ -1,0 +1,199 @@
+[
+  {
+    "id": "extra",
+    "name": "Советник гавани",
+    "kind": {
+      "type": "extraAction"
+    }
+  },
+  {
+    "id": "investor",
+    "name": "Меценат",
+    "kind": {
+      "type": "investorGold"
+    }
+  },
+  {
+    "id": "editor",
+    "name": "Редактор",
+    "kind": {
+      "type": "tuck"
+    }
+  },
+  {
+    "id": "convert",
+    "name": "Штурман",
+    "kind": {
+      "type": "exploreAsTrade"
+    }
+  },
+  {
+    "id": "pennyFarthing",
+    "name": "Городские улицы",
+    "kind": {
+      "type": "industryPoints",
+      "industryIds": [
+        "gramophone",
+        "pennyFarthing",
+        "carriage"
+      ],
+      "points": 6
+    }
+  },
+  {
+    "id": "sewing",
+    "name": "Швейный квартал",
+    "kind": {
+      "type": "industryPoints",
+      "industryIds": [
+        "sewing",
+        "bulbs"
+      ],
+      "points": 5
+    }
+  },
+  {
+    "id": "rum",
+    "name": "Ромовый причал",
+    "kind": {
+      "type": "industryPoints",
+      "industryIds": [
+        "coffee",
+        "chocolate",
+        "rum",
+        "cigars"
+      ],
+      "points": 6
+    }
+  },
+  {
+    "id": "staples",
+    "name": "Повседневные товары",
+    "kind": {
+      "type": "industryPoints",
+      "industryIds": [
+        "beer",
+        "bread",
+        "schnapps",
+        "sausage",
+        "workClothes",
+        "soap",
+        "canned"
+      ],
+      "points": 3
+    }
+  },
+  {
+    "id": "finery",
+    "name": "Ремесленный салон",
+    "kind": {
+      "type": "industryPoints",
+      "industryIds": [
+        "watches",
+        "glasses",
+        "furCoat"
+      ],
+      "points": 6
+    }
+  },
+  {
+    "id": "prestige",
+    "name": "Парадные товары",
+    "kind": {
+      "type": "industryPoints",
+      "industryIds": [
+        "champagne",
+        "advancedWeapons"
+      ],
+      "points": 6
+    }
+  },
+  {
+    "id": "people",
+    "name": "Большой город",
+    "kind": {
+      "type": "majority",
+      "metric": "cubes",
+      "first": 10,
+      "second": 4
+    }
+  },
+  {
+    "id": "engineers",
+    "name": "Инженерный круг",
+    "kind": {
+      "type": "majority",
+      "metric": "engineers",
+      "first": 10,
+      "second": 4
+    }
+  },
+  {
+    "id": "investors",
+    "name": "Биржевой круг",
+    "kind": {
+      "type": "majority",
+      "metric": "investors",
+      "first": 10,
+      "second": 4
+    }
+  },
+  {
+    "id": "fleet",
+    "name": "Торговая палата",
+    "kind": {
+      "type": "majority",
+      "metric": "tradeTokens",
+      "first": 10,
+      "second": 4
+    }
+  },
+  {
+    "id": "voyage",
+    "name": "Экспедиционный рай",
+    "kind": {
+      "type": "majority",
+      "metric": "expeditions",
+      "first": 10,
+      "second": 4
+    }
+  },
+  {
+    "id": "zoo",
+    "name": "Зоопарк",
+    "kind": {
+      "type": "zoo"
+    }
+  },
+  {
+    "id": "museum",
+    "name": "Музей",
+    "kind": {
+      "type": "museum"
+    }
+  },
+  {
+    "id": "home",
+    "name": "Родной берег",
+    "kind": {
+      "type": "fewOldWorld",
+      "points": 18
+    }
+  },
+  {
+    "id": "colony",
+    "name": "Новые земли",
+    "kind": {
+      "type": "newWorldPoints",
+      "points": 6
+    }
+  },
+  {
+    "id": "rush",
+    "name": "Спешка",
+    "kind": {
+      "type": "handPenalty",
+      "points": 2
+    }
+  }
+]

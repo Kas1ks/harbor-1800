@@ -1,14 +1,9 @@
 "use client";
 
 import { INDUSTRY_BY_ID, SHIPYARD_BY_ID, SHIP_BY_ID } from "@/game/data";
-import { GoodIcon, TierIcon, TokenIcons } from "@/game/icons";
-import type { CellKind, PlacedTile, PlayerState } from "@/game/types";
-
-const ROWS: { kind: CellKind; label: string }[] = [
-  { kind: "sea", label: "Море" },
-  { kind: "coast", label: "Берег" },
-  { kind: "land", label: "Суша" },
-];
+import { TokenIcons } from "@/game/icons";
+import type { Cell, CellKind, PlacedTile, PlayerState } from "@/game/types";
+import { IndustryTile } from "@/components/table/IndustryTile";
 
 function kindLabel(kind: CellKind) {
   return kind === "sea" ? "Море" : kind === "coast" ? "Берег" : "Суша";
@@ -16,6 +11,15 @@ function kindLabel(kind: CellKind) {
 
 function tileName(tile: PlacedTile) {
   return INDUSTRY_BY_ID[tile.defId]?.name ?? SHIPYARD_BY_ID[tile.defId]?.name ?? SHIP_BY_ID[tile.defId]?.name ?? tile.defId;
+}
+
+function cellIndex(id: string) {
+  const part = id.split("-").pop() ?? "0";
+  return Number(part);
+}
+
+function byIndex(cells: Cell[]) {
+  return [...cells].sort((a, b) => cellIndex(a.id) - cellIndex(b.id));
 }
 
 function ShipyardMark({ strength }: { strength: number }) {
@@ -51,22 +55,13 @@ function CellFace({ tile }: { tile: PlacedTile }) {
   const industry = INDUSTRY_BY_ID[tile.defId];
   const yard = SHIPYARD_BY_ID[tile.defId];
   const ship = SHIP_BY_ID[tile.defId];
+  if (industry) return <IndustryTile industry={industry} side="production" workplaces={tile.workplaces} />;
   return (
     <>
       <span className="cell-token">
-        {industry && <GoodIcon id={industry.output} />}
         {yard && <ShipyardMark strength={yard.strength} />}
         {ship && <ShipMark kind={ship.kind} strength={ship.strength} />}
       </span>
-      {tile.workplaces?.length ? (
-        <span className="cell-workers">
-          {tile.workplaces.map((place, index) => (
-            <span className={`workplace${place.cube ? " filled" : ""}`} key={index}>
-              <TierIcon tier={place.cube ?? place.need} />
-            </span>
-          ))}
-        </span>
-      ) : null}
       {tile.kind === "ship" && tile.shipKind ? (
         <TokenIcons kind={tile.shipKind} count={tile.tokens ?? 0} />
       ) : null}
@@ -74,48 +69,100 @@ function CellFace({ tile }: { tile: PlacedTile }) {
   );
 }
 
+function IslandRow({
+  kind,
+  label,
+  cells,
+  player,
+  selectedCell,
+  selectedCells,
+  onCell,
+  canSelect,
+  home = false,
+}: {
+  kind: CellKind;
+  label: string;
+  cells: Cell[];
+  player: PlayerState;
+  selectedCell: string;
+  selectedCells: string[];
+  onCell?: (id: string) => void;
+  canSelect: boolean;
+  home?: boolean;
+}) {
+  return (
+    <div className={`island-row ${kind}`}>
+      <div className="island-row-label">{label}</div>
+      <div className={`island-cells${home || cells.length === 5 ? " cols-5" : " cols-fit"}`}>
+        {cells.map((item) => {
+          const tile = player.tiles.find((placed) => placed.uid === item.tileUid);
+          const terrain = kindLabel(item.kind);
+          const tip = tile ? `${tileName(tile)} · ${terrain}` : terrain;
+          const selected = canSelect && (selectedCell === item.id || selectedCells.includes(item.id));
+          const body = tile ? <CellFace tile={tile} /> : <span className="cell-kind">{terrain}</span>;
+          const industry = tile ? INDUSTRY_BY_ID[tile.defId] : undefined;
+          const className = `cell ${item.kind}${tile ? " filled" : " empty"}${industry ? " industry-cell" : ""}${selected ? " selected" : ""}`;
+          return (
+            <div key={item.id} className={className}>
+              {canSelect ? (
+                <button type="button" title={tip} aria-label={tip} aria-pressed={selected} onClick={() => onCell?.(item.id)}>
+                  {body}
+                </button>
+              ) : (
+                <div className="cell-body" title={tip} aria-label={tip}>
+                  {body}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function IslandBoard({
   player,
   selectedCell = "",
+  selectedCells = [],
   onCell,
   readOnly = false,
 }: {
   player: PlayerState;
   selectedCell?: string;
+  selectedCells?: string[];
   onCell?: (id: string) => void;
   readOnly?: boolean;
 }) {
   const canSelect = !readOnly && !!onCell;
+  const home = player.cells.filter((cell) => cell.id.startsWith("h-"));
+  const homeLand = byIndex(home.filter((cell) => cell.kind === "land"));
+  const extras = [...new Set(player.cells.filter((cell) => !cell.id.startsWith("h-")).map((cell) => cell.id.split("-")[0]))];
+  const rowProps = { player, selectedCell, selectedCells, onCell, canSelect };
+  const homeRow = { ...rowProps, home: true };
+
   return (
     <div className={`island island-mat${readOnly || !canSelect ? " readonly" : ""}`}>
-      {ROWS.map((row) => (
-        <div className={`island-row ${row.kind}`} key={row.kind}>
-          <div className="island-row-label">{row.label}</div>
-          <div className="island-cells">
-            {player.cells.filter((item) => item.kind === row.kind).map((item) => {
-              const tile = player.tiles.find((placed) => placed.uid === item.tileUid);
-              const terrain = kindLabel(item.kind);
-              const tip = tile ? `${tileName(tile)} · ${terrain}` : terrain;
-              const selected = canSelect && selectedCell === item.id;
-              const body = tile ? <CellFace tile={tile} /> : <span className="cell-kind">{terrain}</span>;
-              const className = `cell ${item.kind}${tile ? " filled" : " empty"}${selected ? " selected" : ""}`;
-              return (
-                <div key={item.id} className={className}>
-                  {canSelect ? (
-                    <button type="button" title={tip} aria-label={tip} aria-pressed={selected} onClick={() => onCell(item.id)}>
-                      {body}
-                    </button>
-                  ) : (
-                    <div className="cell-body" title={tip} aria-label={tip}>
-                      {body}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+      <div className="island-home">
+        <IslandRow kind="land" label="Суша" cells={homeLand.slice(0, 5)} {...homeRow} />
+        <IslandRow kind="land" label="Суша" cells={homeLand.slice(5, 10)} {...homeRow} />
+        <IslandRow kind="coast" label="Берег" cells={byIndex(home.filter((cell) => cell.kind === "coast"))} {...homeRow} />
+        <IslandRow kind="sea" label="Море" cells={byIndex(home.filter((cell) => cell.kind === "sea"))} {...homeRow} />
+      </div>
+      {extras.length > 0 && (
+        <div className="island-extras">
+          {extras.map((prefix) => {
+            const cells = player.cells.filter((cell) => cell.id.startsWith(`${prefix}-`));
+            return (
+              <div className="island-extra" key={prefix}>
+                <IslandRow kind="land" label="Суша" cells={byIndex(cells.filter((cell) => cell.kind === "land"))} {...rowProps} />
+                <IslandRow kind="coast" label="Берег" cells={byIndex(cells.filter((cell) => cell.kind === "coast"))} {...rowProps} />
+                <IslandRow kind="sea" label="Море" cells={byIndex(cells.filter((cell) => cell.kind === "sea"))} {...rowProps} />
+              </div>
+            );
+          })}
         </div>
-      ))}
+      )}
     </div>
   );
 }

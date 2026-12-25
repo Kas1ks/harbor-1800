@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { ActionBar } from "@/components/table/ActionBar";
+import { PayDialog } from "@/components/table/PayDialog";
 import { Hand } from "@/components/table/Hand";
 import { ResidentCard } from "@/components/table/ResidentCard";
 import { IslandBoard } from "@/components/table/IslandBoard";
@@ -12,13 +13,15 @@ import { RivalView } from "@/components/table/RivalView";
 import { SupplyBoard } from "@/components/table/SupplyBoard";
 import { TableTabs, type TableTab } from "@/components/table/TableTabs";
 import { CARD_BY_ID, OBJECTIVE_BY_ID, OLD_WORLD_BY_ID, NEW_WORLD_BY_ID } from "@/game/data";
+import { actionNeed, canTakeMainAction, needsWorkerPay } from "@/game/engine";
 import { GoodIcons, TierIcon, TokenIcon } from "@/game/icons";
 import type { GameAction, GameState, PlayerState } from "@/game/types";
 import { TIERS } from "@/game/types";
 
 function shipTokenCount(player: PlayerState, kind: "trade" | "explore") {
+  const placed = new Set(player.cells.map((cell) => cell.tileUid).filter(Boolean));
   return player.tiles
-    .filter((tile) => tile.kind === "ship" && tile.shipKind === kind)
+    .filter((tile) => tile.kind === "ship" && tile.shipKind === kind && placed.has(tile.uid))
     .reduce((sum, tile) => sum + (tile.tokens ?? 0), 0);
 }
 
@@ -28,13 +31,18 @@ export default function RoomPage() {
   const [state, setState] = useState<GameState | null>(null);
   const [seat, setSeat] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const [selected, setSelected] = useState<string>("");
+  const [selected, setSelected] = useState<string[]>([]);
   const [cell, setCell] = useState("");
+  const [pendingShips, setPendingShips] = useState<{ shipId: string; cellId: string }[]>([]);
   const [joinName, setJoinName] = useState("Игрок");
   const [openObjective, setOpenObjective] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(false);
+  const [supplyOpen, setSupplyOpen] = useState(false);
   const [rivalSeat, setRivalSeat] = useState<number | null>(null);
   const [mobileTab, setMobileTab] = useState<TableTab>("island");
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [pendingPay, setPendingPay] = useState<GameAction | null>(null);
+  const [actionNonce, setActionNonce] = useState(0);
 
   function currentSeatKey() {
     if (typeof window === "undefined") return "";
@@ -65,13 +73,23 @@ export default function RoomPage() {
       body: JSON.stringify({ ...body, seatKey: currentSeatKey() }),
     });
     const data = await res.json();
-    if (!res.ok) return setError(data.error ?? "Ход не принят");
+    if (!res.ok) {
+      setError(data.error ?? "Ход не принят");
+      return false;
+    }
+    setPendingShips([]);
+    setSelected([]);
+    setActionsOpen(false);
+    setPendingPay(null);
+    setActionNonce((current) => current + 1);
     setState(data.state);
     setSeat(data.seat);
+    return true;
   }
 
   const me = state?.players.find((p) => p.seat === seat) ?? null;
   const myTurn = state?.phase === "playing" && state.current === seat;
+  const canMain = !!myTurn && !!state && canTakeMainAction(state);
   const selectedCell = me?.cells.find((item) => item.id === cell) ?? null;
   const inGame = !!state && state.phase !== "lobby" && !!me;
   const rival = rivalSeat === null ? null : state?.players.find((p) => p.seat === rivalSeat) ?? null;
@@ -80,6 +98,26 @@ export default function RoomPage() {
   function act(action: GameAction) {
     return send({ type: "action", action });
   }
+
+  function requestAct(action: GameAction) {
+    if (state && needsWorkerPay(actionNeed(state, action))) {
+      setActionsOpen(false);
+      setPendingPay(action);
+      return;
+    }
+    return act(action);
+  }
+
+  function toggleCard(id: string) {
+    setSelected((current) => {
+      if (current.includes(id)) return current.filter((item) => item !== id);
+      if (current.length >= 3) return current;
+      return [...current, id];
+    });
+  }
+
+  const yards = me?.tiles.filter((tile) => tile.kind === "shipyard").length ?? 0;
+  const selectedEmpty = !!selectedCell && !selectedCell.tileUid && !pendingShips.some((ship) => ship.cellId === selectedCell.id);
 
   if (!state) return <main className="wrap"><p>Загрузка стола…</p>{error && <p>{error}</p>}</main>;
 
@@ -96,6 +134,7 @@ export default function RoomPage() {
             <div className="objective-row">
               {state.objectives.map((id) => {
                 const objective = OBJECTIVE_BY_ID[id];
+                if (!objective) return null;
                 const open = openObjective === id;
                 return (
                   <button
@@ -152,7 +191,7 @@ export default function RoomPage() {
       {state.phase !== "lobby" && !me && <p className="panel" style={{ marginTop: 14 }}>Стол открыт, но ваше место не найдено. Займите свободное место или откройте комнату с того же браузера, где начинали партию.</p>}
 
       {inGame && me && (
-        <div className={`table-desktop tab-${mobileTab}${myTurn ? " my-turn" : ""}${logOpen ? "" : " log-collapsed"}`}>
+        <div className={`table-desktop tab-${mobileTab}${myTurn ? " my-turn" : ""}${logOpen ? "" : " log-collapsed"}${supplyOpen ? "" : " supply-collapsed"}`}>
           <RivalStrip
             players={state.players.filter((p) => p.seat !== seat)}
             current={state.current}
@@ -164,29 +203,57 @@ export default function RoomPage() {
               <Market
                 supply={state.supply}
                 selectedKind={selectedCell?.kind ?? null}
-                canBuild={!!myTurn && !!cell && !viewingRival}
-                onIndustry={(industryId) => act({ type: "expandIndustry", industryId, cellId: cell, pay: {} })}
-                onShipyard={(shipyardId) => act({ type: "expandShipyard", shipyardId, cellId: cell, pay: {} })}
-                onShip={(shipId) => act({ type: "expandShips", ships: [{ shipId, cellId: cell }], pay: {} })}
+                selectedEmpty={selectedEmpty}
+                canBuild={canMain && !!cell && !viewingRival}
+                shipSlotsLeft={Math.max(0, yards - pendingShips.length)}
+                onIndustry={(industryId) => requestAct({ type: "expandIndustry", industryId, cellId: cell, pay: {} })}
+                onShipyard={(shipyardId) => requestAct({ type: "expandShipyard", shipyardId, cellId: cell, pay: {} })}
+                onShip={(shipId) => {
+                  if (!selectedEmpty || pendingShips.length >= yards) return;
+                  setPendingShips((current) => [...current, { shipId, cellId: cell }]);
+                  setCell("");
+                  setActionsOpen(true);
+                }}
               />
             </section>
 
             <section className="table-supply panel">
-              <SupplyBoard
-                supply={state.supply}
-                decks={state.decks}
-                oldWorldDeck={state.oldWorldDeck}
-                newWorldDeck={state.newWorldDeck}
-              />
+              <div className="supply-head">
+                <h3>Общий запас</h3>
+                <button
+                  type="button"
+                  className="supply-toggle"
+                  aria-expanded={supplyOpen}
+                  onClick={() => setSupplyOpen((open) => !open)}
+                >
+                  {supplyOpen ? "Свернуть" : "Открыть"}
+                </button>
+              </div>
+              <div className="supply-fold">
+                <SupplyBoard
+                  supply={state.supply}
+                  decks={state.decks}
+                  oldWorldDeck={state.oldWorldDeck}
+                  newWorldDeck={state.newWorldDeck}
+                />
+              </div>
             </section>
           </div>
 
           <section className="table-player panel">
             <div className="player-island">
               <h2>Свой остров</h2>
-              <IslandBoard player={me} selectedCell={cell} onCell={setCell} />
+              <IslandBoard
+                player={me}
+                selectedCell={cell}
+                selectedCells={pendingShips.map((ship) => ship.cellId)}
+                onCell={setCell}
+              />
               {selectedCell && (
                 <p className="mobile-build-hint">Клетка выбрана. Откройте Рынок, чтобы поставить жетон.</p>
+              )}
+              {pendingShips.length > 0 && (
+                <p className="mobile-build-hint">Кораблей в заказе: {pendingShips.length}. Подтвердите строительство в действиях.</p>
               )}
             </div>
             <div className="player-side">
@@ -265,9 +332,54 @@ export default function RoomPage() {
           </aside>
 
           <section className="table-hand panel">
-            <Hand cards={me.hand} selected={selected} onSelect={setSelected} />
-            <ActionBar myTurn={!!myTurn} selected={selected} objectives={state.objectives} onAct={act} />
+            <div className="hand-toolbar">
+              <Hand cards={me.hand} selected={selected} onSelect={toggleCard} />
+              <ActionBar
+                myTurn={!!myTurn}
+                canMain={canMain}
+                open={actionsOpen && !!myTurn && !viewingRival}
+                player={me}
+                selected={selected}
+                objectives={state.objectives}
+                pendingShips={pendingShips}
+                resetKey={actionNonce}
+                error={error}
+                onOpen={() => setActionsOpen(true)}
+                onClose={() => setActionsOpen(false)}
+                onPlay={() => {
+                  if (selected.length !== 1) return;
+                  requestAct({ type: "play", cardUid: selected[0], pay: {} });
+                }}
+                onSwap={() => {
+                  act({ type: "swap", cardUids: selected });
+                  setSelected([]);
+                }}
+                onBuildShips={() => requestAct({ type: "expandShips", ships: pendingShips, pay: {} })}
+                onClearShips={() => setPendingShips([])}
+                onAct={requestAct}
+              />
+              {myTurn && !viewingRival && (
+                <div className="turn-controls">
+                  <button type="button" disabled={!state.canUndo} onClick={() => act({ type: "undo" })}>Отменить</button>
+                  <button type="button" className="end-turn" disabled={!state.acted} onClick={() => act({ type: "endTurn" })}>Закончить ход</button>
+                </div>
+              )}
+            </div>
           </section>
+
+          {pendingPay && state && seat !== null && (
+            <PayDialog
+              state={state}
+              seat={seat}
+              action={pendingPay}
+              error={error}
+              onCancel={() => setPendingPay(null)}
+              onConfirm={(pay) => {
+                if (!("pay" in pendingPay) && pendingPay.type !== "objective") return;
+                void act({ ...pendingPay, pay } as GameAction);
+              }}
+            />
+          )}
 
           {viewingRival && rival && (
             <div

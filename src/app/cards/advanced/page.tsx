@@ -12,6 +12,8 @@ export default function AdvancedCardsPage() {
       links={[
         { href: "/cards", label: "Колода зелёных и синих" },
         { href: "/cards/new-world", label: "Колода жителей Нового Света" },
+        { href: "/tiles", label: "Острова Старого и Нового Света" },
+        { href: "/objectives", label: "Колода заданий" },
       ]}
     />
   );

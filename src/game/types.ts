@@ -86,7 +86,7 @@ export type ObjectiveKind =
   | { type: "investorGold" }
   | { type: "tuck" }
   | { type: "exploreAsTrade" }
-  | { type: "industryPoints"; industryId: string; points: number }
+  | { type: "industryPoints"; industryIds: string[]; points: number }
   | { type: "majority"; metric: MajorityMetric; first: number; second: number }
   | { type: "zoo" }
   | { type: "museum" }
@@ -203,6 +203,8 @@ export interface GameState {
   turn: number;
   acted: boolean;
   extraActions: number;
+  turnHistory: GameState[];
+  canUndo: boolean;
   traded: string[];
   usedObjectives: string[];
   removedTileThisExpand: boolean;
@@ -239,9 +241,11 @@ export type GameAction =
   | { type: "expandShipyard"; shipyardId: string; cellId: string; pay: PayChoice; removeUid?: string }
   | { type: "expandShips"; ships: { shipId: string; cellId: string }[]; pay: PayChoice; removeUid?: string }
   | { type: "oldWorld"; pay: PayChoice; place?: OldWorldPlace }
-  | { type: "newWorld" }
+  | { type: "newWorld"; pay?: PayChoice }
   | { type: "expedition" }
-  | { type: "objective"; objectiveId: string; cardUid?: string };
+  | { type: "objective"; objectiveId: string; cardUid?: string; pay?: PayChoice }
+  | { type: "endTurn" }
+  | { type: "undo" };
 
 export interface OldWorldPlace {
   industryCell?: string;
@@ -259,4 +263,6 @@ export interface PayChoice {
   trades?: { good: GoodId; fromSeat: number }[];
   newWorld?: GoodId[];
   recalls?: { tier: Tier; from: "exhausted" | string }[];
+  produce?: string[];
+  manual?: boolean;
 }

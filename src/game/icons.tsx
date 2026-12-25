@@ -4,7 +4,7 @@ import { TIER_LABEL, type CardEffect, type Tier } from "./types";
 
 function Frame({ bg, label, children }: { bg: string; label: string; children: ReactNode }) {
   return (
-    <svg className="icon" viewBox="0 0 32 32" role="img" aria-label={label}>
+    <svg className="icon good-icon" viewBox="0 0 32 32" role="img" aria-label={label}>
       <title>{label}</title>
       <rect x="1" y="1" width="30" height="30" rx="7" fill={bg} stroke="#2a241c" strokeWidth="1.2" />
       {children}
@@ -18,6 +18,32 @@ const GOOD_ICON: Record<string, ReactNode> = {
       <rect x="6" y="8" width="20" height="4" rx="1" fill="#8a5a2b" />
       <rect x="6" y="14" width="20" height="4" rx="1" fill="#a56b34" />
       <rect x="6" y="20" width="20" height="4" rx="1" fill="#8a5a2b" />
+    </Frame>
+  ),
+  grain: (
+    <Frame bg="#e6d39a" label="Зерно">
+      <path d="M16 6v20" stroke="#8a6a2a" strokeWidth="1.6" />
+      <path d="M16 10c-5 1-6 4-6 4s3 1 6-1M16 14c5 1 6 4 6 4s-3 1-6-1M16 18c-5 1-6 4-6 4s3 1 6-1" fill="#d4a017" />
+    </Frame>
+  ),
+  potatoes: (
+    <Frame bg="#d7c08a" label="Картофель">
+      <ellipse cx="12" cy="17" rx="6" ry="4.5" fill="#c4a15a" />
+      <ellipse cx="20" cy="15" rx="5.5" ry="4" fill="#b89048" />
+    </Frame>
+  ),
+  pigs: (
+    <Frame bg="#e7b7b0" label="Свиньи">
+      <ellipse cx="16" cy="18" rx="8" ry="6" fill="#d9898a" />
+      <circle cx="12" cy="16" r="1.2" fill="#5a3030" />
+      <ellipse cx="20" cy="18" rx="2.2" ry="1.6" fill="#c46d72" />
+    </Frame>
+  ),
+  wool: (
+    <Frame bg="#efe6d2" label="Шерсть">
+      <circle cx="16" cy="16" r="8" fill="#f7f1e4" stroke="#cbb892" />
+      <circle cx="12" cy="14" r="3" fill="#fffaf1" />
+      <circle cx="19" cy="18" r="3.2" fill="#fffaf1" />
     </Frame>
   ),
   sails: (
@@ -288,12 +314,20 @@ const GOOD_ICON: Record<string, ReactNode> = {
   ),
 };
 
-const TIER_COLOR: Record<Tier, string> = {
+export const TIER_COLOR: Record<Tier, string> = {
   farmer: "#3f9a45",
   worker: "#2f6fbf",
   artisan: "#c4453a",
   engineer: "#7a4aa8",
   investor: "#2aa8a0",
+};
+
+export const TIER_TILE: Record<Tier, string> = {
+  farmer: "#3d8f3a",
+  worker: "#2b6cb0",
+  artisan: "#c0392b",
+  engineer: "#6d3d9a",
+  investor: "#1f9a92",
 };
 
 export function GoodIcon({ id }: { id: string }) {

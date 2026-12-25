@@ -1,0 +1,104 @@
+[
+  {
+    "id": "ow1",
+    "name": "Северный мыс",
+    "bonus": {
+      "type": "expedition",
+      "count": 2
+    }
+  },
+  {
+    "id": "ow2",
+    "name": "Туманная бухта",
+    "bonus": {
+      "type": "shipyard",
+      "shipyardId": "yard1"
+    }
+  },
+  {
+    "id": "ow3",
+    "name": "Картографическая гавань",
+    "bonus": {
+      "type": "industry",
+      "industryId": "coal"
+    }
+  },
+  {
+    "id": "ow4",
+    "name": "Купеческий посад",
+    "bonus": {
+      "type": "ship",
+      "shipId": "trade1"
+    }
+  },
+  {
+    "id": "ow5",
+    "name": "Хлебный берег",
+    "bonus": {
+      "type": "industry",
+      "industryId": "steel"
+    }
+  },
+  {
+    "id": "ow6",
+    "name": "Корабельный двор",
+    "bonus": {
+      "type": "cubes",
+      "cubes": {
+        "artisan": 1
+      }
+    }
+  },
+  {
+    "id": "ow7",
+    "name": "Рейд",
+    "bonus": {
+      "type": "industry",
+      "industryId": "bricks"
+    }
+  },
+  {
+    "id": "ow8",
+    "name": "Рабочий посёлок",
+    "bonus": {
+      "type": "ship",
+      "shipId": "explore1"
+    }
+  },
+  {
+    "id": "ow9",
+    "name": "Складской мыс",
+    "bonus": {
+      "type": "industry",
+      "industryId": "sails"
+    }
+  },
+  {
+    "id": "ow10",
+    "name": "Дальняя коса",
+    "bonus": {
+      "type": "cubes",
+      "cubes": {
+        "farmer": 2
+      }
+    }
+  },
+  {
+    "id": "ow11",
+    "name": "Ремесленная слобода",
+    "bonus": {
+      "type": "cubes",
+      "cubes": {
+        "worker": 2
+      }
+    }
+  },
+  {
+    "id": "ow12",
+    "name": "Золотая отмель",
+    "bonus": {
+      "type": "industry",
+      "industryId": "goods"
+    }
+  }
+]

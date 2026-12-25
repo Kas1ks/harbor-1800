@@ -1,0 +1,52 @@
+import { readFile, writeFile } from "fs/promises";
+import path from "path";
+import { isObjectiveEffect, objectiveText } from "@/game/data";
+import { normalizeCardName, suggestUniqueName } from "@/game/cardTable";
+import { validateObjectiveKind } from "@/game/objectiveTable";
+import type { ObjectiveDef } from "@/game/types";
+
+const FILE = path.join(process.cwd(), "src/game/objectives.json");
+
+export async function GET() {
+  const raw = await readFile(FILE, "utf8");
+  const objectives = (JSON.parse(raw) as Omit<ObjectiveDef, "text" | "effect">[]).map((item) => ({
+    ...item,
+    effect: isObjectiveEffect(item.kind),
+    text: objectiveText(item.kind),
+  }));
+  return Response.json(objectives, { headers: { "cache-control": "private, no-store" } });
+}
+
+export async function PUT(request: Request) {
+  const body = await request.json();
+  if (!Array.isArray(body) || body.length === 0) {
+    return Response.json({ error: "Нужен список заданий" }, { status: 400 });
+  }
+  try {
+    const objectives = (body as ObjectiveDef[]).map((item, index) => {
+      if (!item.kind?.type) {
+        throw new Error(`У задания «${item.name ?? index + 1}» не указано условие`);
+      }
+      validateObjectiveKind(item.kind);
+      return {
+        id: item.id || `obj${index + 1}`,
+        name: item.name?.trim() || `Задание ${index + 1}`,
+        kind: item.kind,
+      };
+    });
+    const seen = new Set<string>();
+    for (const item of objectives) {
+      const key = normalizeCardName(item.name);
+      if (!key) continue;
+      if (seen.has(key)) {
+        const hint = suggestUniqueName(item.name, objectives.map((entry) => entry.name));
+        return Response.json({ error: `Название «${item.name}» уже есть. Подсказка: ${hint}` }, { status: 400 });
+      }
+      seen.add(key);
+    }
+    await writeFile(FILE, `${JSON.stringify(objectives, null, 2)}\n`, "utf8");
+    return Response.json({ ok: true, count: objectives.length });
+  } catch (err) {
+    return Response.json({ error: err instanceof Error ? err.message : "Не удалось сохранить" }, { status: 400 });
+  }
+}

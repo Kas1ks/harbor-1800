@@ -1,5 +1,7 @@
-import { GOODS } from "@/game/data";
+import { IndustryTile } from "@/components/table/IndustryTile";
+import { GOODS, INDUSTRIES, PRINTED } from "@/game/data";
 import { GoodIcons, IconLegend, TierIcon, TokenIcons } from "@/game/icons";
+import { TIER_LABEL } from "@/game/types";
 
 export default function IconsPage() {
   return (
@@ -15,6 +17,29 @@ export default function IconsPage() {
           <TokenIcons kind="trade" count={1} />
           <TokenIcons kind="explore" count={1} />
           <TokenIcons kind="expedition" count={1} />
+        </div>
+        <div className="tile-catalog">
+          <h2>Плашки производств</h2>
+          <p>Слева сторона постройки для рынка, справа сторона производства для острова. Цвет рамки показывает, кто работает на плашке.</p>
+          <h3>Стартовые на острове</h3>
+          <div className="tile-catalog-grid">
+            {PRINTED.map((industry) => (
+              <figure className="tile-pair" key={industry.id}>
+                <IndustryTile industry={industry} side="production" />
+                <figcaption>{industry.name}: {TIER_LABEL[industry.worker]}</figcaption>
+              </figure>
+            ))}
+          </div>
+          <h3>Рынок</h3>
+          <div className="tile-catalog-grid">
+            {INDUSTRIES.map((industry) => (
+              <figure className="tile-pair" key={industry.id}>
+                <IndustryTile industry={industry} side="blueprint" remaining={industry.copies} />
+                <IndustryTile industry={industry} side="production" />
+                <figcaption>{industry.name}: {TIER_LABEL[industry.worker]}</figcaption>
+              </figure>
+            ))}
+          </div>
         </div>
       </section>
     </main>

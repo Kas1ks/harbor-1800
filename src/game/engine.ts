@@ -17,6 +17,7 @@ import {
   OBJECTIVES,
   OLD_WORLD,
   OLD_WORLD_BY_ID,
+  HOME_PRINTED_AT,
   PRINTED,
   RECALL_COST,
   SHIP_BY_ID,
@@ -35,11 +36,12 @@ import type {
   GoodId,
   PayChoice,
   PlacedTile,
+  ObjectiveKind,
   PlayerState,
   ScoreLine,
   Tier,
 } from "./types";
-import { TIERS } from "./types";
+import { TIER_LABEL, TIERS } from "./types";
 
 const NEXT: Record<Tier, Tier | null> = {
   farmer: "worker",
@@ -79,10 +81,106 @@ function note(state: GameState, text: string) {
 
 function homeLayout(): Cell[] {
   const cells: Cell[] = [];
-  for (let i = 0; i < 4; i++) cells.push({ id: `h-sea-${i}`, kind: "sea", tileUid: null, coveredPrinted: false });
-  for (let i = 0; i < 4; i++) cells.push({ id: `h-coast-${i}`, kind: "coast", tileUid: null, coveredPrinted: false });
-  for (let i = 0; i < 4; i++) cells.push({ id: `h-land-${i}`, kind: "land", tileUid: null, coveredPrinted: false });
+  for (let i = 0; i < 10; i++) cells.push({ id: `h-land-${i}`, kind: "land", tileUid: null, coveredPrinted: false });
+  for (let i = 0; i < 5; i++) cells.push({ id: `h-coast-${i}`, kind: "coast", tileUid: null, coveredPrinted: false });
+  for (let i = 0; i < 5; i++) cells.push({ id: `h-sea-${i}`, kind: "sea", tileUid: null, coveredPrinted: false });
   return cells;
+}
+
+const PRINTED_IDS = new Set(PRINTED.map((item) => item.id));
+
+function homeIslandCurrent(player: PlayerState): boolean {
+  const home = player.cells.filter((cell) => cell.id.startsWith("h-"));
+  if (home.filter((cell) => cell.kind === "land").length !== 10) return false;
+  if (home.filter((cell) => cell.kind === "coast").length !== 5) return false;
+  if (home.filter((cell) => cell.kind === "sea").length !== 5) return false;
+  if (!PRINTED.every((def) => player.tiles.some((tile) => tile.printed && tile.defId === def.id))) return false;
+  return player.tiles.some((tile) => tile.kind === "shipyard" && tile.printed && tile.defId === "yard1");
+}
+
+function tileFits(tile: PlacedTile, kind: Cell["kind"]): boolean {
+  if (tile.kind === "ship") return kind === "sea";
+  if (tile.kind === "shipyard") return kind === "coast";
+  return kind === "land" || kind === "coast";
+}
+
+function repairHomeIsland(state: GameState, player: PlayerState) {
+  const extras = player.cells.filter((cell) => !cell.id.startsWith("h-"));
+  const extraUids = new Set(extras.map((cell) => cell.tileUid).filter((uid): uid is string => !!uid));
+  const homeBuilt = player.tiles.filter((tile) => !tile.printed && player.cells.some((cell) => cell.id.startsWith("h-") && cell.tileUid === tile.uid));
+  const homeSeaUids = new Set(
+    player.cells.filter((cell) => cell.id.startsWith("h-sea-") && cell.tileUid).map((cell) => cell.tileUid),
+  );
+  const startShips = player.tiles.filter((tile) => tile.kind === "ship" && tile.printed && homeSeaUids.has(tile.uid));
+
+  for (const tile of player.tiles) {
+    const homePrinted = tile.printed && (PRINTED_IDS.has(tile.defId) || (tile.kind === "shipyard" && tile.defId === "yard1"));
+    if (!homePrinted) continue;
+    if (!player.cells.some((cell) => cell.tileUid === tile.uid)) continue;
+    for (const workplace of tile.workplaces) {
+      if (!workplace.cube) continue;
+      player.home[workplace.cube] += 1;
+      workplace.cube = null;
+    }
+  }
+
+  const cells = homeLayout();
+  const tiles = player.tiles.filter((tile) => extraUids.has(tile.uid));
+  PRINTED.forEach((def, index) => {
+    const tile = industryTile(state, def.id, true);
+    tiles.push(tile);
+    const cell = cells.find((item) => item.id === HOME_PRINTED_AT[index]);
+    if (cell) cell.tileUid = tile.uid;
+  });
+  const yard = shipyardTile(state, "yard1", true);
+  tiles.push(yard);
+  const yardCell = cells.find((cell) => cell.id === "h-coast-0");
+  if (yardCell) yardCell.tileUid = yard.uid;
+
+  const ships = [...startShips];
+  while (ships.length < 3) ships.push(shipTile(state, ships.length === 2 ? "explore1" : "trade1", false));
+  ships.forEach((ship, index) => {
+    tiles.push(ship);
+    const cell = cells.find((item) => item.id === `h-sea-${index}`);
+    if (cell) cell.tileUid = ship.uid;
+  });
+
+  const placeBuilt = (tile: PlacedTile) => {
+    const empty = cells.find((cell) => !cell.tileUid && tileFits(tile, cell.kind));
+    const target = empty ?? cells.find((cell) => {
+      const occupant = tiles.find((item) => item.uid === cell.tileUid);
+      return !!occupant?.printed && tileFits(tile, cell.kind);
+    });
+    if (!target) return;
+    if (target.tileUid) target.coveredPrinted = true;
+    target.tileUid = tile.uid;
+    tiles.push(tile);
+  };
+  for (const tile of homeBuilt.filter((item) => item.kind === "shipyard")) placeBuilt(tile);
+  for (const tile of homeBuilt.filter((item) => item.kind === "ship")) placeBuilt(tile);
+  for (const tile of homeBuilt.filter((item) => item.kind === "industry")) placeBuilt(tile);
+
+  player.cells = [...cells, ...extras];
+  player.tiles = tiles;
+}
+
+export function ensureHomeIsland(state: GameState): boolean {
+  if (state.phase === "lobby" || !Array.isArray(state.players)) return false;
+  let changed = false;
+  if (!Array.isArray(state.turnHistory)) {
+    state.turnHistory = [];
+    changed = true;
+  }
+  if (typeof state.canUndo !== "boolean") {
+    state.canUndo = false;
+    changed = true;
+  }
+  for (const player of state.players) {
+    if (homeIslandCurrent(player)) continue;
+    repairHomeIsland(state, player);
+    changed = true;
+  }
+  return changed;
 }
 
 function industryTile(state: GameState, defId: string, printed: boolean): PlacedTile {
@@ -99,12 +197,12 @@ function industryTile(state: GameState, defId: string, printed: boolean): Placed
   };
 }
 
-function shipyardTile(state: GameState, defId: string): PlacedTile {
+function shipyardTile(state: GameState, defId: string, printed = false): PlacedTile {
   return {
     uid: uid(state, "t"),
     defId,
     kind: "shipyard",
-    printed: false,
+    printed,
     workplaces: [],
     strength: SHIPYARD_BY_ID[defId].strength,
   };
@@ -150,6 +248,8 @@ export function createLobby(playerCount: number, hostName: string, seed = Date.n
     turn: 0,
     acted: false,
     extraActions: 0,
+    turnHistory: [],
+    canUndo: false,
     traded: [],
     usedObjectives: [],
     removedTileThisExpand: false,
@@ -217,13 +317,16 @@ export function startGame(state: GameState) {
 function makePlayer(state: GameState, seat: number, name: string, isBot: boolean): PlayerState {
   const cells = homeLayout();
   const tiles: PlacedTile[] = [];
-  const printedAt = ["h-land-0", "h-land-1", "h-land-2", "h-coast-0", "h-coast-1"];
   PRINTED.forEach((def, index) => {
     const tile = industryTile(state, def.id, true);
     tiles.push(tile);
-    const cell = cells.find((c) => c.id === printedAt[index]);
+    const cell = cells.find((c) => c.id === HOME_PRINTED_AT[index]);
     if (cell) cell.tileUid = tile.uid;
   });
+  const yard = shipyardTile(state, "yard1", true);
+  tiles.push(yard);
+  const yardCell = cells.find((c) => c.id === "h-coast-0");
+  if (yardCell) yardCell.tileUid = yard.uid;
   const ships = ["trade1", "trade1", "explore1"];
   ships.forEach((shipId, index) => {
     const tile = shipTile(state, shipId, false);
@@ -274,6 +377,23 @@ function beginTurn(state: GameState) {
   state.traded = [];
   state.usedObjectives = [];
   state.removedTileThisExpand = false;
+  state.turnHistory = [];
+  state.canUndo = false;
+}
+
+export function canTakeMainAction(state: GameState): boolean {
+  return !state.acted || state.extraActions > 0;
+}
+
+function requireMainAction(state: GameState) {
+  if (!canTakeMainAction(state)) throw new Error("Сначала закончите ход");
+}
+
+function rememberTurn(state: GameState) {
+  const snap = structuredClone(state);
+  snap.turnHistory = [];
+  snap.canUndo = false;
+  state.turnHistory = [...(state.turnHistory ?? []), snap];
 }
 
 function player(state: GameState, seat = state.current): PlayerState {
@@ -284,18 +404,23 @@ function tileOf(p: PlayerState, tileUid: string): PlacedTile | undefined {
   return p.tiles.find((t) => t.uid === tileUid);
 }
 
+function placedTiles(p: PlayerState): PlacedTile[] {
+  const uids = new Set(p.cells.map((cell) => cell.tileUid).filter((uid): uid is string => !!uid));
+  return p.tiles.filter((tile) => uids.has(tile.uid));
+}
+
 export function cubeTotal(p: PlayerState, tier?: Tier): number {
   const tiers = tier ? [tier] : TIERS;
   let n = 0;
   for (const t of tiers) {
     n += p.home[t] + p.exhausted[t];
-    for (const tile of p.tiles) for (const wp of tile.workplaces) if (wp.cube === t) n += 1;
+    for (const tile of placedTiles(p)) for (const wp of tile.workplaces) if (wp.cube === t) n += 1;
   }
   return n;
 }
 
 function tradeTokens(p: PlayerState): number {
-  let n = p.tiles.filter((t) => t.kind === "ship" && t.shipKind === "trade").reduce((s, t) => s + (t.tokens ?? 0), 0);
+  let n = placedTiles(p).filter((t) => t.kind === "ship" && t.shipKind === "trade").reduce((s, t) => s + (t.tokens ?? 0), 0);
   for (const card of p.played) n += card.tradeTokens;
   return n + p.bonusTrade;
 }
@@ -307,7 +432,7 @@ function spendTrade(state: GameState, p: PlayerState, amount: number) {
     card.tradeTokens -= use;
     left -= use;
   }
-  for (const tile of p.tiles) {
+  for (const tile of placedTiles(p)) {
     if (tile.kind !== "ship" || tile.shipKind !== "trade") continue;
     const use = Math.min(tile.tokens ?? 0, left);
     tile.tokens = (tile.tokens ?? 0) - use;
@@ -327,7 +452,7 @@ function spendExplore(p: PlayerState, amount: number) {
     card.exploreTokens -= use;
     left -= use;
   }
-  for (const tile of p.tiles) {
+  for (const tile of placedTiles(p)) {
     if (tile.kind !== "ship" || tile.shipKind !== "explore") continue;
     const use = Math.min(tile.tokens ?? 0, left);
     tile.tokens = (tile.tokens ?? 0) - use;
@@ -371,7 +496,7 @@ function producers(state: GameState, good: GoodId, exceptSeat: number): { seat: 
   const found: { seat: number; tier: Tier; cost: number }[] = [];
   for (const other of state.players) {
     if (other.seat === exceptSeat) continue;
-    for (const tile of other.tiles) {
+    for (const tile of placedTiles(other)) {
       if (tile.kind !== "industry") continue;
       const def = INDUSTRY_BY_ID[tile.defId];
       if (def.output === good) found.push({ seat: other.seat, tier: def.worker, cost: TRADE_COST[def.worker] });
@@ -384,11 +509,15 @@ function ownNewWorld(p: PlayerState, good: GoodId): boolean {
   return p.newWorld.some((id) => NEW_WORLD_BY_ID[id].goods.includes(good));
 }
 
-function canConvert(state: GameState): boolean {
-  return state.objectives.includes("convert");
+function hasObjectiveKind(state: GameState, type: ObjectiveKind["type"]): boolean {
+  return state.objectives.some((id) => OBJECTIVE_BY_ID[id]?.kind.type === type);
 }
 
-interface Need {
+function canConvert(state: GameState): boolean {
+  return hasObjectiveKind(state, "exploreAsTrade");
+}
+
+export interface Need {
   goods: GoodId[];
   cubes: Partial<Record<Tier, number>>;
   trade: number;
@@ -413,6 +542,58 @@ export function planPayment(state: GameState, seat: number, need: Need, choice: 
   }
 }
 
+export function previewPayment(state: GameState, seat: number, need: Need, choice: PayChoice = {}): { ok: boolean; error?: string; player: PlayerState; summary: string[] } {
+  const snap = structuredClone(state);
+  try {
+    applyPayment(snap, seat, need, choice, true);
+    return { ok: true, player: snap.players.find((item) => item.seat === seat)!, summary: snap.log.slice(state.log.length) };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Нельзя оплатить",
+      player: snap.players.find((item) => item.seat === seat)!,
+      summary: snap.log.slice(state.log.length),
+    };
+  }
+}
+
+export function actionNeed(state: GameState, action: GameAction): Need | null {
+  if (action.type === "play") {
+    const def = CARD_BY_ID[action.cardUid];
+    if (!def) return null;
+    return { goods: def.costGoods, cubes: def.costCubes, trade: def.costTrade ?? 0, explore: def.costExplore ?? 0, expedition: def.costExpedition ?? 0, gold: 0 };
+  }
+  if (action.type === "hire") {
+    return { goods: action.tiers.flatMap((tier) => HIRE_COST[tier]), cubes: {}, trade: 0, explore: 0, gold: 0 };
+  }
+  if (action.type === "upgrade") {
+    const goods: GoodId[] = [];
+    for (const step of action.steps) {
+      const next = NEXT[step.tier];
+      if (next) goods.push(...(UPGRADE_COST[`${step.tier}>${next}`] ?? []));
+    }
+    return { goods, cubes: {}, trade: 0, explore: 0, gold: 0 };
+  }
+  if (action.type === "expandIndustry") {
+    return { goods: INDUSTRY_BY_ID[action.industryId]?.cost ?? [], cubes: {}, trade: 0, explore: 0, gold: 0 };
+  }
+  if (action.type === "expandShipyard") {
+    return { goods: SHIPYARD_BY_ID[action.shipyardId]?.cost ?? [], cubes: {}, trade: 0, explore: 0, gold: 0 };
+  }
+  if (action.type === "expandShips") {
+    return { goods: action.ships.flatMap((ship) => SHIP_BY_ID[ship.shipId]?.cost ?? []), cubes: {}, trade: 0, explore: 0, gold: 0 };
+  }
+  if (action.type === "objective" && OBJECTIVE_BY_ID[action.objectiveId]?.kind.type === "investorGold") {
+    return { goods: [], cubes: { investor: 1 }, trade: 0, explore: 0, gold: 0 };
+  }
+  return null;
+}
+
+export function needsWorkerPay(need: Need | null): boolean {
+  if (!need) return false;
+  return need.goods.length > 0 || TIERS.some((tier) => (need.cubes[tier] ?? 0) > 0);
+}
+
 function applyPayment(state: GameState, seat: number, need: Need, choice: PayChoice, planning: boolean) {
   const p = player(state, seat);
   if (need.gold) payGold(state, p, need.gold);
@@ -433,6 +614,7 @@ function applyPayment(state: GameState, seat: number, need: Need, choice: PayCho
     if (planning) note(state, `Новый Свет: ${GOOD_NAME[good]}`);
   }
 
+  const assigned = [...(choice.produce ?? [])];
   for (const [good, raw] of Object.entries(goods)) {
     let left = raw;
     if (left <= 0) continue;
@@ -445,22 +627,33 @@ function applyPayment(state: GameState, seat: number, need: Need, choice: PayCho
       if (left > 0) throw new Error(`Нет ресурса ${GOOD_NAME[good]}`);
       continue;
     }
-    while (left > 0) {
-      const produced = produceOnce(p, good);
-      if (!produced) break;
-      left -= 1;
-      if (planning) note(state, `Произведено: ${GOOD_NAME[good]}`);
+    if (choice.manual) {
+      while (left > 0) {
+        const index = assigned.findIndex((tileUid) => canProduce(p, tileUid, good));
+        if (index < 0) break;
+        produceOn(p, assigned[index], good);
+        assigned.splice(index, 1);
+        left -= 1;
+        if (planning) note(state, `Произведено: ${GOOD_NAME[good]}`);
+      }
+    } else {
+      while (left > 0) {
+        const produced = produceOnce(p, good);
+        if (!produced) break;
+        left -= 1;
+        if (planning) note(state, `Произведено: ${GOOD_NAME[good]}`);
+      }
+      while (left > 0) {
+        const recalled = autoRecallFor(state, p, good);
+        if (!recalled) break;
+        const produced = produceOnce(p, good);
+        if (!produced) break;
+        left -= 1;
+        if (planning) note(state, `Произведено после смены: ${GOOD_NAME[good]}`);
+      }
     }
     while (left > 0) {
-      const recalled = autoRecallFor(state, p, good);
-      if (!recalled) break;
-      const produced = produceOnce(p, good);
-      if (!produced) break;
-      left -= 1;
-      if (planning) note(state, `Произведено после смены: ${GOOD_NAME[good]}`);
-    }
-    while (left > 0) {
-      const trade = (choice.trades ?? []).find((t) => t.good === good) ?? autoTrade(state, seat, good);
+      const trade = (choice.trades ?? []).find((t) => t.good === good) ?? (choice.manual ? undefined : autoTrade(state, seat, good));
       if (!trade || state.traded.includes(good)) break;
       const options = producers(state, good, seat).filter((o) => o.seat === trade.fromSeat);
       if (options.length === 0) throw new Error("Этот игрок не производит ресурс");
@@ -471,8 +664,9 @@ function applyPayment(state: GameState, seat: number, need: Need, choice: PayCho
       left -= 1;
       note(state, `${p.name} покупает ${GOOD_NAME[good]} у ${player(state, trade.fromSeat).name}`);
     }
-    if (left > 0) throw new Error(`Не хватает: ${GOOD_NAME[good]}`);
+    if (left > 0) throw new Error(choice.manual ? `Назначьте производство: ${GOOD_NAME[good]}` : `Не хватает: ${GOOD_NAME[good]}`);
   }
+  if (choice.manual && assigned.length > 0) throw new Error("Лишнее назначение рабочего");
 
   for (const tier of TIERS) {
     let left = need.cubes[tier] ?? 0;
@@ -481,15 +675,17 @@ function applyPayment(state: GameState, seat: number, need: Need, choice: PayCho
       p.exhausted[tier] += 1;
       left -= 1;
     }
-    while (left > 0) {
-      const from = findCubeSource(p, tier);
-      if (!from) break;
-      recallOne(state, p, tier, from);
-      p.home[tier] -= 1;
-      p.exhausted[tier] += 1;
-      left -= 1;
+    if (!choice.manual) {
+      while (left > 0) {
+        const from = findCubeSource(p, tier);
+        if (!from) break;
+        recallOne(state, p, tier, from);
+        p.home[tier] -= 1;
+        p.exhausted[tier] += 1;
+        left -= 1;
+      }
     }
-    if (left > 0) throw new Error(`Не хватает жителей: ${tier}`);
+    if (left > 0) throw new Error(`Не хватает жителей: ${TIER_LABEL[tier]}`);
   }
 
   if (need.explore) spendExplore(p, need.explore);
@@ -509,8 +705,26 @@ function spendFlexibleTrade(state: GameState, p: PlayerState, amount: number) {
   spendExplore(p, missing * 2);
 }
 
+function canProduce(p: PlayerState, tileUid: string, good: GoodId): boolean {
+  const tile = tileOf(p, tileUid);
+  if (!tile || tile.kind !== "industry") return false;
+  if (!p.cells.some((cell) => cell.tileUid === tile.uid)) return false;
+  const def = INDUSTRY_BY_ID[tile.defId];
+  if (!def || def.output !== good) return false;
+  const wp = tile.workplaces.find((w) => w.cube === null);
+  return !!wp && p.home[wp.need] > 0;
+}
+
+function produceOn(p: PlayerState, tileUid: string, good: GoodId) {
+  if (!canProduce(p, tileUid, good)) throw new Error("Этого рабочего нельзя назначить");
+  const tile = tileOf(p, tileUid)!;
+  const wp = tile.workplaces.find((w) => w.cube === null)!;
+  p.home[wp.need] -= 1;
+  wp.cube = wp.need;
+}
+
 function produceOnce(p: PlayerState, good: GoodId): boolean {
-  for (const tile of p.tiles) {
+  for (const tile of placedTiles(p)) {
     if (tile.kind !== "industry") continue;
     const def = INDUSTRY_BY_ID[tile.defId];
     if (def.output !== good) continue;
@@ -525,7 +739,7 @@ function produceOnce(p: PlayerState, good: GoodId): boolean {
 }
 
 function autoRecallFor(state: GameState, p: PlayerState, good: GoodId): boolean {
-  for (const tile of p.tiles) {
+  for (const tile of placedTiles(p)) {
     if (tile.kind !== "industry" || INDUSTRY_BY_ID[tile.defId].output !== good) continue;
     const wp = tile.workplaces.find((w) => w.cube);
     if (!wp?.cube) continue;
@@ -539,7 +753,7 @@ function autoRecallFor(state: GameState, p: PlayerState, good: GoodId): boolean 
   }
   for (const tier of TIERS) {
     if (p.exhausted[tier] > 0 && p.gold >= RECALL_COST[tier]) {
-      const useful = p.tiles.some((tile) => tile.kind === "industry" && INDUSTRY_BY_ID[tile.defId].output === good && tile.workplaces.some((w) => w.need === tier && w.cube === null));
+      const useful = placedTiles(p).some((tile) => tile.kind === "industry" && INDUSTRY_BY_ID[tile.defId].output === good && tile.workplaces.some((w) => w.need === tier && w.cube === null));
       if (!useful) continue;
       recallOne(state, p, tier, "exhausted");
       return true;
@@ -550,7 +764,7 @@ function autoRecallFor(state: GameState, p: PlayerState, good: GoodId): boolean 
 
 function findCubeSource(p: PlayerState, tier: Tier): "exhausted" | string | null {
   if (p.exhausted[tier] > 0) return "exhausted";
-  for (const tile of p.tiles) if (tile.workplaces.some((w) => w.cube === tier)) return tile.uid;
+  for (const tile of placedTiles(p)) if (tile.workplaces.some((w) => w.cube === tier)) return tile.uid;
   return null;
 }
 
@@ -566,14 +780,12 @@ function requireTurn(state: GameState, seat: number) {
 }
 
 function finishMain(state: GameState) {
-  if (state.extraActions > 0) {
+  if (state.acted && state.extraActions > 0) {
     state.extraActions -= 1;
-    state.acted = false;
-    state.removedTileThisExpand = false;
     note(state, "Дополнительное действие");
-    return;
   }
-  endTurn(state);
+  state.acted = true;
+  state.removedTileThisExpand = false;
 }
 
 function endTurn(state: GameState) {
@@ -610,9 +822,24 @@ function triggerEnd(state: GameState, p: PlayerState) {
 
 export function applyAction(state: GameState, seat: number, action: GameAction): GameState {
   const next = structuredClone(state);
+  next.turnHistory = next.turnHistory ?? [];
   requireTurn(next, seat);
+  if (action.type === "undo") {
+    const previous = next.turnHistory.pop();
+    if (!previous) throw new Error("Нечего отменять");
+    previous.turnHistory = next.turnHistory;
+    previous.canUndo = previous.turnHistory.length > 0;
+    note(previous, `${player(previous, seat).name} отменяет действие`);
+    return previous;
+  }
+  rememberTurn(next);
   const p = player(next);
   switch (action.type) {
+    case "endTurn":
+      if (!next.acted) throw new Error("Сначала выполните действие");
+      note(next, `${p.name} заканчивает ход`);
+      endTurn(next);
+      break;
     case "shiftEnd":
       for (const cube of action.cubes) recallOne(next, p, cube.tier, cube.from);
       note(next, `${p.name} завершает смену`);
@@ -621,56 +848,68 @@ export function applyAction(state: GameState, seat: number, action: GameAction):
       activateCard(next, p, action.cardUid, action.choice);
       break;
     case "objective":
-      applyObjective(next, p, action.objectiveId, action.cardUid);
+      applyObjective(next, p, action.objectiveId, action.cardUid, action.pay);
       break;
     case "festival":
+      requireMainAction(next);
       festival(next, p);
-      note(next, `${p.name} устраивает праздник`);
+      note(next, `${p.name} устраивает фестиваль`);
       finishMain(next);
       break;
     case "swap":
+      requireMainAction(next);
       swapCards(next, p, action.cardUids);
       finishMain(next);
       break;
     case "play":
+      requireMainAction(next);
       playCard(next, p, action.cardUid, action.pay);
       finishMain(next);
       break;
     case "hire":
+      requireMainAction(next);
       hire(next, p, action.tiers, action.pay);
       finishMain(next);
       break;
     case "upgrade":
+      requireMainAction(next);
       upgrade(next, p, action.steps, action.pay);
       finishMain(next);
       break;
     case "expandIndustry":
+      requireMainAction(next);
       expandIndustry(next, p, action);
       finishMain(next);
       break;
     case "expandShipyard":
+      requireMainAction(next);
       expandShipyard(next, p, action);
       finishMain(next);
       break;
     case "expandShips":
+      requireMainAction(next);
       expandShips(next, p, action);
       finishMain(next);
       break;
     case "oldWorld":
+      requireMainAction(next);
       openOldWorld(next, p, action.pay, action.place);
       finishMain(next);
       break;
     case "newWorld":
-      openNewWorld(next, p);
+      requireMainAction(next);
+      openNewWorld(next, p, action.pay ?? {});
       finishMain(next);
       break;
     case "expedition":
+      requireMainAction(next);
       takeExpedition(next, p);
       finishMain(next);
       break;
     default:
       throw new Error("Неизвестное действие");
   }
+  next.canUndo = (next.turnHistory?.length ?? 0) > 0;
   return next;
 }
 
@@ -679,7 +918,7 @@ function festival(state: GameState, p: PlayerState) {
     p.home[tier] += p.exhausted[tier];
     p.exhausted[tier] = 0;
   }
-  for (const tile of p.tiles) {
+  for (const tile of placedTiles(p)) {
     for (const wp of tile.workplaces) {
       if (wp.cube) {
         p.home[wp.cube] += 1;
@@ -804,10 +1043,8 @@ function activateCard(state: GameState, p: PlayerState, cardUid: string, choice?
 
 function hire(state: GameState, p: PlayerState, tiers: Tier[], pay: PayChoice) {
   if (tiers.length < 1 || tiers.length > 3) throw new Error("Можно нанять от 1 до 3 жителей");
-  for (const tier of tiers) {
-    applyPayment(state, p.seat, { goods: HIRE_COST[tier], cubes: {}, trade: 0, explore: 0, gold: 0 }, pay, false);
-    gainCubes(state, p, { [tier]: 1 });
-  }
+  applyPayment(state, p.seat, { goods: tiers.flatMap((tier) => HIRE_COST[tier]), cubes: {}, trade: 0, explore: 0, gold: 0 }, pay, false);
+  for (const tier of tiers) gainCubes(state, p, { [tier]: 1 });
   note(state, `${p.name} нанимает жителей`);
 }
 
@@ -835,10 +1072,16 @@ function upgradeOne(state: GameState, p: PlayerState, tier: Tier, from: "home" |
 
 function upgrade(state: GameState, p: PlayerState, steps: { tier: Tier; from: "home" | string }[], pay: PayChoice) {
   if (steps.length < 1 || steps.length > 3) throw new Error("Можно сделать от 1 до 3 улучшений");
+  const goods: GoodId[] = [];
   for (const step of steps) {
     const next = NEXT[step.tier];
     if (!next) throw new Error("Инвестора нельзя улучшить");
-    applyPayment(state, p.seat, { goods: UPGRADE_COST[`${step.tier}>${next}`], cubes: {}, trade: 0, explore: 0, gold: 0 }, pay, false);
+    goods.push(...(UPGRADE_COST[`${step.tier}>${next}`] ?? []));
+  }
+  applyPayment(state, p.seat, { goods, cubes: {}, trade: 0, explore: 0, gold: 0 }, pay, false);
+  for (const step of steps) {
+    const next = NEXT[step.tier];
+    if (!next) throw new Error("Инвестора нельзя улучшить");
     upgradeOne(state, p, step.tier, step.from);
   }
   note(state, `${p.name} улучшает жителей`);
@@ -893,7 +1136,7 @@ function placeOver(state: GameState, p: PlayerState, cell: Cell, tile: PlacedTil
 }
 
 function hasIndustry(p: PlayerState, industryId: string): boolean {
-  return p.tiles.some((t) => t.kind === "industry" && t.defId === industryId);
+  return placedTiles(p).some((t) => t.kind === "industry" && t.defId === industryId);
 }
 
 function expandIndustry(state: GameState, p: PlayerState, action: Extract<GameAction, { type: "expandIndustry" }>) {
@@ -925,7 +1168,7 @@ function expandShipyard(state: GameState, p: PlayerState, action: Extract<GameAc
 
 function expandShips(state: GameState, p: PlayerState, action: Extract<GameAction, { type: "expandShips" }>) {
   removeBuilt(state, p, action.removeUid);
-  const yards = p.tiles.filter((t) => t.kind === "shipyard").map((t) => t.strength ?? 0).sort((a, b) => b - a);
+  const yards = placedTiles(p).filter((t) => t.kind === "shipyard").map((t) => t.strength ?? 0).sort((a, b) => b - a);
   if (action.ships.length < 1 || action.ships.length > yards.length) throw new Error("Не хватает верфей");
   const strengths = action.ships.map((s) => SHIP_BY_ID[s.shipId].strength).sort((a, b) => b - a);
   strengths.forEach((strength, index) => {
@@ -963,6 +1206,12 @@ function addOldWorldCells(state: GameState, p: PlayerState) {
   void state;
 }
 
+function printOnOldWorld(p: PlayerState, cellId: string, tile: PlacedTile) {
+  const cell = cellOf(p, cellId);
+  p.tiles.push(tile);
+  cell.tileUid = tile.uid;
+}
+
 function openOldWorld(state: GameState, p: PlayerState, pay: PayChoice, place?: { industryCell?: string; shipCell?: string; upgrade?: { tier: Tier; from: "home" | string }[] }) {
   if (p.oldWorld.length >= 4) throw new Error("Больше четырёх островов Старого Света нельзя");
   if (state.oldWorldDeck.length === 0) throw new Error("Острова закончились");
@@ -970,6 +1219,7 @@ function openOldWorld(state: GameState, p: PlayerState, pay: PayChoice, place?: 
   const id = state.oldWorldDeck.shift()!;
   p.oldWorld.push(id);
   addOldWorldCells(state, p);
+  const island = p.oldWorld.length;
   const bonus = OLD_WORLD_BY_ID[id].bonus;
   if (bonus.type === "tokens") {
     p.bonusTrade += bonus.trade ?? 0;
@@ -984,23 +1234,16 @@ function openOldWorld(state: GameState, p: PlayerState, pay: PayChoice, place?: 
   }
   if (bonus.type === "cubes") gainCubes(state, p, bonus.cubes);
   if (bonus.type === "industry") {
-    const cellId = place?.industryCell ?? p.cells.find((c) => c.kind !== "sea" && !c.tileUid)?.id;
-    if (!cellId) throw new Error("Нет места для бонусной промышленности");
-    const cell = cellOf(p, cellId);
-    placeOver(state, p, cell, industryTile(state, bonus.industryId, false));
+    printOnOldWorld(p, `o${island}-land-0`, industryTile(state, bonus.industryId, true));
   }
   if (bonus.type === "shipyard") {
-    const cellId = place?.industryCell ?? p.cells.find((c) => c.kind === "coast" && !c.tileUid)?.id;
-    if (!cellId) throw new Error("Нет побережья для верфи");
-    placeOver(state, p, cellOf(p, cellId), shipyardTile(state, bonus.shipyardId));
+    printOnOldWorld(p, `o${island}-coast-0`, shipyardTile(state, bonus.shipyardId, true));
   }
   if (bonus.type === "ship") {
-    const cellId = place?.shipCell ?? p.cells.find((c) => c.kind === "sea" && !c.tileUid)?.id;
-    if (!cellId) throw new Error("Нет моря для корабля");
     const def = SHIP_BY_ID[bonus.shipId];
     if (def.kind === "trade") state.supply.trade -= def.strength;
     else state.supply.explore -= def.strength;
-    placeOver(state, p, cellOf(p, cellId), shipTile(state, bonus.shipId, true));
+    printOnOldWorld(p, `o${island}-sea-0`, shipTile(state, bonus.shipId, false));
   }
   if (bonus.type === "upgrade") {
     for (const step of place?.upgrade ?? []) upgradeOne(state, p, step.tier, step.from);
@@ -1008,10 +1251,10 @@ function openOldWorld(state: GameState, p: PlayerState, pay: PayChoice, place?: 
   note(state, `${p.name} открывает ${OLD_WORLD_BY_ID[id].name}`);
 }
 
-function openNewWorld(state: GameState, p: PlayerState) {
+function openNewWorld(state: GameState, p: PlayerState, pay: PayChoice) {
   if (p.newWorld.length >= 4) throw new Error("Больше четырёх островов Нового Света нельзя");
   if (state.newWorldDeck.length === 0) throw new Error("Острова закончились");
-  applyPayment(state, p.seat, { goods: [], cubes: {}, trade: 0, explore: exploreCost(p.newWorld.length), gold: 0 }, {}, false);
+  applyPayment(state, p.seat, { goods: [], cubes: {}, trade: 0, explore: exploreCost(p.newWorld.length), gold: 0 }, pay, false);
   const id = state.newWorldDeck.shift()!;
   p.newWorld.push(id);
   for (let i = 0; i < 3; i++) drawCard(state, p, "newWorld");
@@ -1027,16 +1270,17 @@ function takeExpedition(state: GameState, p: PlayerState) {
   note(state, `${p.name} отправляет экспедицию`);
 }
 
-function applyObjective(state: GameState, p: PlayerState, objectiveId: string, cardUid?: string) {
+function applyObjective(state: GameState, p: PlayerState, objectiveId: string, cardUid?: string, pay: PayChoice = {}) {
   if (!state.objectives.includes(objectiveId)) throw new Error("Этого задания нет в партии");
   const def = OBJECTIVE_BY_ID[objectiveId];
+  if (!def) throw new Error("Этого задания нет в партии");
   if (!def.effect) throw new Error("Это задание не даёт действия");
   if (state.usedObjectives.includes(objectiveId)) throw new Error("Уже использовано в этот ход");
   if (def.kind.type === "extraAction") {
     applyPayment(state, p.seat, { goods: [], cubes: {}, trade: 0, explore: 3, gold: 3 }, {}, false);
     state.extraActions += 1;
   } else if (def.kind.type === "investorGold") {
-    applyPayment(state, p.seat, { goods: [], cubes: { investor: 1 }, trade: 0, explore: 0, gold: 0 }, {}, false);
+    applyPayment(state, p.seat, { goods: [], cubes: { investor: 1 }, trade: 0, explore: 0, gold: 0 }, pay, false);
     gainGold(state, p, 5);
   } else if (def.kind.type === "tuck") {
     if (!cardUid || !p.hand.includes(cardUid)) throw new Error("Выберите карту");
@@ -1054,14 +1298,14 @@ function metric(p: PlayerState, metricName: string): number {
   if (metricName === "cubes") return cubeTotal(p);
   if (metricName === "engineers") return cubeTotal(p, "engineer");
   if (metricName === "investors") return cubeTotal(p, "investor");
-  if (metricName === "tradeTokens") return p.tiles.filter((t) => t.shipKind === "trade").reduce((s, t) => s + (t.strength ?? 0), 0);
+  if (metricName === "tradeTokens") return placedTiles(p).filter((t) => t.shipKind === "trade").reduce((s, t) => s + (t.strength ?? 0), 0);
   if (metricName === "expeditions") return p.expeditions.length;
   return 0;
 }
 
 function expeditionScore(state: GameState, p: PlayerState): number {
-  const zoo = state.objectives.includes("zoo") ? 1 : 0;
-  const museum = state.objectives.includes("museum") ? 1 : 0;
+  const zoo = hasObjectiveKind(state, "zoo") ? 1 : 0;
+  const museum = hasObjectiveKind(state, "museum") ? 1 : 0;
   const pool = zero();
   for (const tier of TIERS) pool[tier] = cubeTotal(p, tier);
   let score = 0;
@@ -1082,8 +1326,13 @@ function expeditionScore(state: GameState, p: PlayerState): number {
 function objectiveScore(state: GameState, p: PlayerState): number {
   let score = 0;
   for (const id of state.objectives) {
-    const kind = OBJECTIVE_BY_ID[id].kind;
-    if (kind.type === "industryPoints" && hasIndustry(p, kind.industryId)) score += kind.points;
+    const kind = OBJECTIVE_BY_ID[id]?.kind;
+    if (!kind) continue;
+    if (kind.type === "industryPoints") {
+      for (const industryId of kind.industryIds) {
+        if (hasIndustry(p, industryId)) score += kind.points;
+      }
+    }
     if (kind.type === "fewOldWorld" && p.oldWorld.length <= 1) score += kind.points;
     if (kind.type === "newWorldPoints") score += kind.points * p.newWorld.length;
     if (kind.type === "handPenalty") score -= kind.points * p.hand.length;
@@ -1141,6 +1390,9 @@ export function viewFor(state: GameState, seat: number | null) {
   };
   copy.oldWorldDeck = copy.oldWorldDeck.map(() => "x");
   copy.newWorldDeck = copy.newWorldDeck.map(() => "x");
+  const historyLength = state.turnHistory?.length ?? 0;
+  copy.turnHistory = [];
+  copy.canUndo = seat !== null && seat === state.current && state.phase === "playing" && historyLength > 0;
   for (const p of copy.players) {
     if (seat === null || p.seat !== seat) {
       p.hand = p.hand.map(() => "hidden");

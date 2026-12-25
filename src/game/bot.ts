@@ -1,5 +1,5 @@
 import { CARD_BY_ID, HIRE_COST, INDUSTRIES, INDUSTRY_BY_ID, SHIPYARDS } from "./data";
-import { applyAction, planPayment } from "./engine";
+import { applyAction, canTakeMainAction, planPayment } from "./engine";
 import type { GameAction, GameState, PlayerState, Tier } from "./types";
 
 function me(state: GameState): PlayerState {
@@ -62,6 +62,8 @@ export function chooseBotAction(state: GameState): GameAction {
     }
     return { type: "activate", cardUid: card.uid };
   }
+
+  if (!canTakeMainAction(state)) return { type: "endTurn" };
 
   const cards = playable(state, p);
   if (cards[0]) return { type: "play", cardUid: cards[0].id, pay: {} };
@@ -132,7 +134,10 @@ export function runBots(state: GameState, limit = 24): GameState {
   while (next.phase === "playing" && next.players[next.current]?.isBot && guard < limit) {
     guard += 1;
     const action = chooseBotAction(next);
-    const applied = tryAct(next, action) ?? tryAct(next, { type: "swap", cardUids: next.players[next.current].hand.slice(0, 1) }) ?? tryAct(next, { type: "festival" });
+    const applied = tryAct(next, action)
+      ?? (canTakeMainAction(next) ? tryAct(next, { type: "swap", cardUids: next.players[next.current].hand.slice(0, 1) }) : null)
+      ?? (canTakeMainAction(next) ? tryAct(next, { type: "festival" }) : null)
+      ?? tryAct(next, { type: "endTurn" });
     if (!applied) break;
     next = applied;
   }

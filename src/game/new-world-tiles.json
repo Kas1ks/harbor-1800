@@ -1,0 +1,74 @@
+[
+  {
+    "id": "nw1",
+    "name": "Какаовый атолл",
+    "goods": [
+      "cotton",
+      "cocoa",
+      "rubber"
+    ]
+  },
+  {
+    "id": "nw2",
+    "name": "Табачный берег",
+    "goods": [
+      "cotton",
+      "coffeeBeans",
+      "tobacco"
+    ]
+  },
+  {
+    "id": "nw3",
+    "name": "Кофейный риф",
+    "goods": [
+      "cotton",
+      "coffeeBeans",
+      "rubber"
+    ]
+  },
+  {
+    "id": "nw4",
+    "name": "Тростниковая лагуна",
+    "goods": [
+      "cotton",
+      "rubber",
+      "sugarcane"
+    ]
+  },
+  {
+    "id": "nw5",
+    "name": "Сахарный мыс",
+    "goods": [
+      "cotton",
+      "sugarcane",
+      "coffeeBeans"
+    ]
+  },
+  {
+    "id": "nw6",
+    "name": "Какаовая бухта",
+    "goods": [
+      "cotton",
+      "cocoa",
+      "tobacco"
+    ]
+  },
+  {
+    "id": "nw7",
+    "name": "Пряный остров",
+    "goods": [
+      "cotton",
+      "cocoa",
+      "sugarcane"
+    ]
+  },
+  {
+    "id": "nw8",
+    "name": "Каучуковый архипелаг",
+    "goods": [
+      "cotton",
+      "tobacco",
+      "rubber"
+    ]
+  }
+]

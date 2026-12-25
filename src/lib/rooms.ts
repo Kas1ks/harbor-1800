@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { applyAction, createLobby, fillSeat, startGame, viewFor } from "@/game/engine";
+import { applyAction, createLobby, ensureHomeIsland, fillSeat, startGame, viewFor } from "@/game/engine";
 import { runBots } from "@/game/bot";
 import type { GameAction, GameState } from "@/game/types";
 import { sql } from "./db";
@@ -24,11 +24,18 @@ export async function createRoom(playerCount: number, hostName: string, viewerSu
   return { code: room, seat: 0, seatKey };
 }
 
-async function load(room: string): Promise<{ version: number; state: GameState }> {
+async function load(room: string, attempt = 0): Promise<{ version: number; state: GameState }> {
   const rows = await sql<{ version: number; state: GameState }>("select version, state from rooms where code = $1", [room]);
   if (!rows[0]) throw new Error("Комната не найдена");
   const state = typeof rows[0].state === "string" ? JSON.parse(rows[0].state) : rows[0].state;
-  return { version: rows[0].version, state };
+  if (!ensureHomeIsland(state)) return { version: rows[0].version, state };
+  try {
+    await save(room, rows[0].version, state);
+    return { version: rows[0].version + 1, state };
+  } catch {
+    if (attempt >= 2) return { version: rows[0].version, state };
+    return load(room, attempt + 1);
+  }
 }
 
 async function save(room: string, version: number, state: GameState) {

@@ -16,9 +16,16 @@ import {
 import basicDeck from "./basic-deck.json";
 import advancedDeck from "./advanced-deck.json";
 import newWorldDeck from "./new-world-deck.json";
+import oldWorldTiles from "./old-world-tiles.json";
+import newWorldTiles from "./new-world-tiles.json";
+import objectivesDeck from "./objectives.json";
 
 export const GOODS: GoodDef[] = [
   { id: "timber", name: "Древесина" },
+  { id: "grain", name: "Зерно" },
+  { id: "potatoes", name: "Картофель" },
+  { id: "pigs", name: "Свиньи" },
+  { id: "wool", name: "Шерсть" },
   { id: "coal", name: "Уголь" },
   { id: "bricks", name: "Кирпичи" },
   { id: "beer", name: "Пиво" },
@@ -65,48 +72,76 @@ export const NEW_WORLD_GOODS = new Set(GOODS.filter((g) => g.newWorld).map((g) =
 
 export const PRINTED: IndustryDef[] = [
   { id: "print_timber", name: "Древесина", cost: [], output: "timber", worker: "farmer", copies: 0, printed: true },
+  { id: "print_grain", name: "Зерно", cost: [], output: "grain", worker: "farmer", copies: 0, printed: true },
+  { id: "print_potatoes", name: "Картофель", cost: [], output: "potatoes", worker: "farmer", copies: 0, printed: true },
+  { id: "print_pigs", name: "Свиньи", cost: [], output: "pigs", worker: "farmer", copies: 0, printed: true },
+  { id: "print_wool", name: "Шерсть", cost: [], output: "wool", worker: "farmer", copies: 0, printed: true },
+  { id: "print_coal", name: "Уголь", cost: [], output: "coal", worker: "artisan", copies: 0, printed: true },
   { id: "print_bricks", name: "Кирпичи", cost: [], output: "bricks", worker: "artisan", copies: 0, printed: true },
-  { id: "print_sails", name: "Паруса", cost: [], output: "sails", worker: "artisan", copies: 0, printed: true },
-  { id: "print_coal", name: "Уголь", cost: [], output: "coal", worker: "worker", copies: 0, printed: true },
   { id: "print_goods", name: "Товары", cost: [], output: "goods", worker: "artisan", copies: 0, printed: true },
+  { id: "print_steel", name: "Стальные балки", cost: [], output: "steel", worker: "artisan", copies: 0, printed: true },
+  { id: "print_sails", name: "Паруса", cost: [], output: "sails", worker: "artisan", copies: 0, printed: true },
+];
+
+/** Home island, left to right: farmer row, artisan row, coast, sea. */
+export const HOME_PRINTED_AT = [
+  "h-land-0", "h-land-1", "h-land-2", "h-land-3", "h-land-4",
+  "h-land-5", "h-land-6", "h-land-7", "h-land-8", "h-land-9",
 ];
 
 export const INDUSTRIES: IndustryDef[] = [
   { id: "timber", name: "Древесина", cost: [], output: "timber", worker: "worker", copies: 2 },
   { id: "coal", name: "Уголь", cost: ["timber"], output: "coal", worker: "worker", copies: 2 },
-  { id: "bricks", name: "Кирпичи", cost: ["timber"], output: "bricks", worker: "worker", copies: 2 },
-  { id: "beer", name: "Пиво", cost: ["timber"], output: "beer", worker: "worker", copies: 2 },
-  { id: "bread", name: "Хлеб", cost: ["timber"], output: "bread", worker: "worker", copies: 2 },
+  { id: "bricks", name: "Кирпичи", cost: ["coal"], output: "bricks", worker: "worker", copies: 2 },
+  { id: "beer", name: "Пиво", cost: ["grain", "coal"], output: "beer", worker: "worker", copies: 2 },
+  { id: "bread", name: "Хлеб", cost: ["grain", "coal"], output: "bread", worker: "worker", copies: 2 },
   { id: "brass", name: "Латунь", cost: ["coal", "timber"], output: "brass", worker: "worker", copies: 2 },
   { id: "windows", name: "Окна", cost: ["glass", "timber"], output: "windows", worker: "artisan", copies: 2 },
   { id: "champagne", name: "Шампанское", cost: ["glass", "goods"], output: "champagne", worker: "artisan", copies: 2 },
   { id: "goods", name: "Товары", cost: ["bricks"], output: "goods", worker: "worker", copies: 2 },
-  { id: "steel", name: "Стальные балки", cost: ["coal", "brass"], output: "steel", worker: "worker", copies: 2 },
-  { id: "sails", name: "Паруса", cost: ["timber"], output: "sails", worker: "worker", copies: 2 },
-  { id: "schnapps", name: "Шнапс", cost: ["timber", "goods"], output: "schnapps", worker: "artisan", copies: 2 },
+  { id: "steel", name: "Стальные балки", cost: ["bricks", "coal"], output: "steel", worker: "worker", copies: 2 },
+  { id: "sails", name: "Паруса", cost: ["timber", "wool"], output: "sails", worker: "worker", copies: 2 },
+  { id: "schnapps", name: "Шнапс", cost: ["potatoes", "coal"], output: "schnapps", worker: "worker", copies: 2 },
   { id: "glass", name: "Стекло", cost: ["timber", "coal"], output: "glass", worker: "worker", copies: 2 },
   { id: "glasses", name: "Очки", cost: ["glass"], output: "glasses", worker: "artisan", copies: 2 },
   { id: "watches", name: "Карманные часы", cost: ["brass", "glass"], output: "watches", worker: "engineer", copies: 2 },
   { id: "sewing", name: "Швейные машины", cost: ["steel", "workClothes"], output: "sewing", worker: "engineer", copies: 2 },
-  { id: "cotton_mill_1", name: "Хлопковая ткань — вариант 1", cost: ["cotton", "timber"], output: "cottonCloth", worker: "worker", copies: 2 },
+  { id: "cotton_mill_1", name: "Хлопковая ткань — вариант 1", cost: ["cotton", "wool"], output: "cottonCloth", worker: "worker", copies: 2 },
   { id: "cotton_mill_2", name: "Хлопковая ткань — вариант 2", cost: ["cotton", "sails"], output: "cottonCloth", worker: "worker", copies: 2 },
   { id: "coffee", name: "Кофе", cost: ["coffeeBeans", "timber"], output: "coffee", worker: "worker", copies: 2 },
-  { id: "sausage", name: "Колбаса", cost: ["timber", "goods"], output: "sausage", worker: "artisan", copies: 2 },
-  { id: "soap", name: "Мыло", cost: ["timber", "coal"], output: "soap", worker: "artisan", copies: 2 },
+  { id: "sausage", name: "Колбаса", cost: ["pigs", "coal"], output: "sausage", worker: "worker", copies: 2 },
+  { id: "soap", name: "Мыло", cost: ["pigs", "coal"], output: "soap", worker: "artisan", copies: 2 },
   { id: "furCoat", name: "Шуба", cost: ["workClothes"], output: "furCoat", worker: "artisan", copies: 2 },
   { id: "dynamite", name: "Динамит", cost: ["coal", "timber"], output: "dynamite", worker: "artisan", copies: 2 },
   { id: "weapons", name: "Оружие", cost: ["steel", "timber"], output: "weapons", worker: "artisan", copies: 2 },
   { id: "rum", name: "Ром", cost: ["sugarcane", "timber"], output: "rum", worker: "artisan", copies: 2 },
   { id: "cigars", name: "Сигары", cost: ["tobacco", "timber"], output: "cigars", worker: "artisan", copies: 2 },
   { id: "chocolate", name: "Шоколад", cost: ["cocoa", "timber"], output: "chocolate", worker: "artisan", copies: 2 },
-  { id: "canned", name: "Консервы", cost: ["timber", "goods"], output: "canned", worker: "worker", copies: 2 },
-  { id: "workClothes", name: "Рабочая одежда", cost: ["sails"], output: "workClothes", worker: "worker", copies: 2 },
+  { id: "canned", name: "Консервы", cost: ["pigs", "steel"], output: "canned", worker: "worker", copies: 2 },
+  { id: "workClothes", name: "Рабочая одежда", cost: ["wool", "timber"], output: "workClothes", worker: "artisan", copies: 2 },
   { id: "motor", name: "Паровые двигатели", cost: ["steel", "coal"], output: "motor", worker: "engineer", copies: 2 },
   { id: "carriage", name: "Паровые повозки", cost: ["steel", "motor"], output: "carriage", worker: "engineer", copies: 2 },
   { id: "pennyFarthing", name: "Велосипед", cost: ["steel", "windows"], output: "pennyFarthing", worker: "engineer", copies: 2 },
   { id: "bulbs", name: "Лампочки", cost: ["glass", "steel"], output: "bulbs", worker: "engineer", copies: 2 },
   { id: "gramophone", name: "Граммофоны", cost: ["steel", "workClothes"], output: "gramophone", worker: "engineer", copies: 2 },
   { id: "advancedWeapons", name: "Усовершенствованное оружие", cost: ["steel", "weapons"], output: "advancedWeapons", worker: "engineer", copies: 2 },
+];
+
+export type MarketCell =
+  | { kind: "industry"; id: string }
+  | { kind: "shipyard"; id: string }
+  | { kind: "ship"; id: string };
+
+const industryCell = (id: string): MarketCell => ({ kind: "industry", id });
+const yardCell = (id: string): MarketCell => ({ kind: "shipyard", id });
+const shipCell = (id: string): MarketCell => ({ kind: "ship", id });
+
+/** Main-board order: 11 columns, 4 rows. Yards and ships sit on the right of the first three rows. */
+export const MARKET_BOARD: MarketCell[][] = [
+  ["timber", "coal", "bricks", "beer", "bread", "brass", "windows", "champagne"].map(industryCell).concat([yardCell("yard1"), yardCell("yard2"), yardCell("yard3")]),
+  ["goods", "steel", "sails", "schnapps", "glass", "glasses", "watches", "sewing"].map(industryCell).concat([shipCell("trade1"), shipCell("trade2"), shipCell("trade3")]),
+  ["cotton_mill_1", "cotton_mill_2", "coffee", "sausage", "soap", "furCoat", "dynamite", "weapons"].map(industryCell).concat([shipCell("explore1"), shipCell("explore2"), shipCell("explore3")]),
+  ["rum", "cigars", "chocolate", "canned", "workClothes", "motor", "carriage", "pennyFarthing", "bulbs", "gramophone", "advancedWeapons"].map(industryCell),
 ];
 
 export const SHIPYARDS: ShipyardDef[] = [
@@ -245,61 +280,125 @@ export const EXPEDITIONS: ExpeditionDef[] = Array.from({ length: 22 }, (_, i) =>
 });
 export const EXPEDITION_BY_ID = Object.fromEntries(EXPEDITIONS.map((e) => [e.id, e]));
 
-export const OBJECTIVES: ObjectiveDef[] = [
-  { id: "extra", name: "Советник гавани", text: "Потратьте 3 исследования и 3 золота, чтобы получить дополнительное действие. Раз за ход.", kind: { type: "extraAction" }, effect: true },
-  { id: "investor", name: "Меценат", text: "Потратьте 1 инвестора и получите 5 золота. Раз за ход.", kind: { type: "investorGold" }, effect: true },
-  { id: "editor", name: "Редактор", text: "Потратьте 2 исследования и уберите 1 карту с руки. Раз за ход.", kind: { type: "tuck" }, effect: true },
-  { id: "convert", name: "Штурман", text: "2 жетона исследования можно потратить как 1 жетон торговли.", kind: { type: "exploreAsTrade" }, effect: true },
-  { id: "pennyFarthing", name: "Городские улицы", text: "6 очков, если построен велосипед.", kind: { type: "industryPoints", industryId: "pennyFarthing", points: 6 }, effect: false },
-  { id: "gramophone", name: "Вечерний салон", text: "6 очков, если построена граммофонная фабрика.", kind: { type: "industryPoints", industryId: "gramophone", points: 6 }, effect: false },
-  { id: "motor", name: "Паровой век", text: "6 очков, если построен машиностроительный завод.", kind: { type: "industryPoints", industryId: "motor", points: 6 }, effect: false },
-  { id: "sewing", name: "Швейный квартал", text: "5 очков за фабрику швейных машин.", kind: { type: "industryPoints", industryId: "sewing", points: 5 }, effect: false },
-  { id: "rum", name: "Ромовый причал", text: "5 очков за ромовый завод.", kind: { type: "industryPoints", industryId: "rum", points: 5 }, effect: false },
-  { id: "cigars", name: "Сигарный клуб", text: "5 очков за сигарную фабрику.", kind: { type: "industryPoints", industryId: "cigars", points: 5 }, effect: false },
-  { id: "people", name: "Большой город", text: "10 очков за наибольшее население, 4 за второе место.", kind: { type: "majority", metric: "cubes", first: 10, second: 4 }, effect: false },
-  { id: "engineers", name: "Политехнический совет", text: "10 очков за наибольшее число инженеров, 4 за второе.", kind: { type: "majority", metric: "engineers", first: 10, second: 4 }, effect: false },
-  { id: "investors", name: "Биржевой круг", text: "10 очков за наибольшее число инвесторов, 4 за второе.", kind: { type: "majority", metric: "investors", first: 10, second: 4 }, effect: false },
-  { id: "fleet", name: "Торговая палата", text: "10 очков за наибольший торговый флот, 4 за второе.", kind: { type: "majority", metric: "tradeTokens", first: 10, second: 4 }, effect: false },
-  { id: "voyage", name: "Дальние плавания", text: "10 очков за наибольшее число экспедиций, 4 за второе.", kind: { type: "majority", metric: "expeditions", first: 10, second: 4 }, effect: false },
-  { id: "zoo", name: "Зоопарк", text: "Каждое посещённое животное даёт ещё 1 очко.", kind: { type: "zoo" }, effect: false },
-  { id: "museum", name: "Музей", text: "Каждый посещённый артефакт даёт ещё 1 очко.", kind: { type: "museum" }, effect: false },
-  { id: "home", name: "Родной берег", text: "18 очков, если открыто не больше одного острова Старого Света.", kind: { type: "fewOldWorld", points: 18 }, effect: false },
-  { id: "colony", name: "Новые земли", text: "6 очков за каждый остров Нового Света.", kind: { type: "newWorldPoints", points: 6 }, effect: false },
-  { id: "rush", name: "Спешка", text: "Минус 2 очка за каждую карту, оставшуюся на руке.", kind: { type: "handPenalty", points: 2 }, effect: false },
-];
+export function isObjectiveEffect(kind: ObjectiveDef["kind"]): boolean {
+  return kind.type === "extraAction" || kind.type === "investorGold" || kind.type === "tuck" || kind.type === "exploreAsTrade";
+}
+
+export function objectiveText(kind: ObjectiveDef["kind"]): string {
+  switch (kind.type) {
+    case "extraAction":
+      return "Потратьте 3 исследования и 3 золота, чтобы получить дополнительное действие. Раз за ход.";
+    case "investorGold":
+      return "Потратьте 1 инвестора и получите 5 золота. Раз за ход.";
+    case "tuck":
+      return "Потратьте 2 исследования и уберите 1 карту с руки. Раз за ход.";
+    case "exploreAsTrade":
+      return "2 жетона исследования можно потратить как 1 жетон торговли.";
+    case "industryPoints": {
+      const names = kind.industryIds.map((industryId) => {
+        const industry = INDUSTRIES.find((item) => item.id === industryId);
+        return (industry?.name ?? GOOD_NAME[industryId] ?? industryId).toLowerCase();
+      });
+      return `${kind.points} ${pointWord(kind.points)} за каждое построенное производство: ${names.join(", ")}.`;
+    }
+    case "majority":
+      if (kind.metric === "tradeTokens") {
+        return `${kind.first} очков за наибольший торговый флот, ${kind.second} за второе.`;
+      }
+      if (kind.metric === "cubes") {
+        return `${kind.first} очков за наибольшее население, ${kind.second} за второе место.`;
+      }
+      return `${kind.first} очков за наибольшее ${majorityMetricLabel(kind.metric)}, ${kind.second} за второе.`;
+    case "zoo":
+      return "Каждое посещённое животное даёт ещё 1 очко.";
+    case "museum":
+      return "Каждый посещённый артефакт даёт ещё 1 очко.";
+    case "fewOldWorld":
+      return `${kind.points} очков, если открыто не больше одного острова Старого Света.`;
+    case "newWorldPoints":
+      return `${kind.points} очков за каждый остров Нового Света.`;
+    case "handPenalty":
+      return `Минус ${kind.points} очка за каждую карту, оставшуюся на руке.`;
+  }
+}
+
+function pointWord(points: number): string {
+  const mod10 = points % 10;
+  const mod100 = points % 100;
+  if (mod10 === 1 && mod100 !== 11) return "очко";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "очка";
+  return "очков";
+}
+
+function majorityMetricLabel(metric: Extract<ObjectiveDef["kind"], { type: "majority" }>["metric"]): string {
+  if (metric === "engineers") return "число инженеров";
+  if (metric === "investors") return "число инвесторов";
+  if (metric === "expeditions") return "число экспедиций";
+  if (metric === "tradeTokens") return "торговый флот";
+  return "население";
+}
+
+export const OBJECTIVES: ObjectiveDef[] = (objectivesDeck as Omit<ObjectiveDef, "text" | "effect">[]).map((item) => ({
+  ...item,
+  effect: isObjectiveEffect(item.kind),
+  text: objectiveText(item.kind),
+}));
 export const OBJECTIVE_BY_ID = Object.fromEntries(OBJECTIVES.map((o) => [o.id, o]));
-
-export const OLD_WORLD: OldWorldDef[] = [
-  { id: "ow1", name: "Северный мыс", bonusText: "2 жетона торговли", bonus: { type: "tokens", trade: 2 } },
-  { id: "ow2", name: "Туманная бухта", bonusText: "2 жетона исследования", bonus: { type: "tokens", explore: 2 } },
-  { id: "ow3", name: "Картографическая гавань", bonusText: "2 карты экспедиции", bonus: { type: "expedition", count: 2 } },
-  { id: "ow4", name: "Купеческий посад", bonusText: "3 золота", bonus: { type: "gold", amount: 3 } },
-  { id: "ow5", name: "Хлебный берег", bonusText: "Бесплатный хлеб", bonus: { type: "industry", industryId: "bread" } },
-  { id: "ow6", name: "Корабельный двор", bonusText: "Бесплатная верфь II", bonus: { type: "shipyard", shipyardId: "yard2" } },
-  { id: "ow7", name: "Рейд", bonusText: "Бесплатный торговый шлюп", bonus: { type: "ship", shipId: "trade1" } },
-  { id: "ow8", name: "Рабочий посёлок", bonusText: "2 рабочих и карты", bonus: { type: "cubes", cubes: { worker: 2 } } },
-  { id: "ow9", name: "Складской мыс", bonusText: "Бесплатные товары", bonus: { type: "industry", industryId: "goods" } },
-  { id: "ow10", name: "Дальняя коса", bonusText: "Бесплатный исследовательский шлюп", bonus: { type: "ship", shipId: "explore1" } },
-  { id: "ow11", name: "Ремесленная слобода", bonusText: "2 бесплатных улучшения фермеров", bonus: { type: "upgrade", count: 2 } },
-  { id: "ow12", name: "Золотая отмель", bonusText: "4 золота", bonus: { type: "gold", amount: 4 } },
-];
-export const OLD_WORLD_BY_ID = Object.fromEntries(OLD_WORLD.map((o) => [o.id, o]));
-
-export const NEW_WORLD: NewWorldDef[] = [
-  { id: "nw1", name: "Тростниковый атолл", goods: ["sugarcane", "tobacco", "cocoa"] },
-  { id: "nw2", name: "Кофейный берег", goods: ["coffeeBeans", "cotton", "rubber"] },
-  { id: "nw3", name: "Табачный риф", goods: ["tobacco", "sugarcane", "cotton"] },
-  { id: "nw4", name: "Какаовая лагуна", goods: ["cocoa", "coffeeBeans", "sugarcane"] },
-  { id: "nw5", name: "Хлопковый мыс", goods: ["cotton", "rubber", "tobacco"] },
-  { id: "nw6", name: "Каучуковая бухта", goods: ["rubber", "cocoa", "coffeeBeans"] },
-  { id: "nw7", name: "Пряный остров", goods: ["sugarcane", "coffeeBeans", "rubber"] },
-  { id: "nw8", name: "Зелёный архипелаг", goods: ["tobacco", "cocoa", "cotton"] },
-];
-export const NEW_WORLD_BY_ID = Object.fromEntries(NEW_WORLD.map((o) => [o.id, o]));
 
 export const INDUSTRY_BY_ID = Object.fromEntries([...PRINTED, ...INDUSTRIES].map((i) => [i.id, i]));
 export const SHIPYARD_BY_ID = Object.fromEntries(SHIPYARDS.map((i) => [i.id, i]));
 export const SHIP_BY_ID = Object.fromEntries(SHIPS.map((i) => [i.id, i]));
+
+export function oldWorldBonusText(bonus: OldWorldDef["bonus"]): string {
+  switch (bonus.type) {
+    case "expedition":
+      return bonus.count === 2 ? "Карты экспедиций 2" : `${bonus.count} карт экспедиции`;
+    case "shipyard":
+      return bonus.shipyardId === "yard1"
+        ? "Верфь 1 уровня"
+        : `Верфь ${SHIPYARD_BY_ID[bonus.shipyardId]?.strength ?? bonus.shipyardId}`;
+    case "industry": {
+      const industry = INDUSTRY_BY_ID[bonus.industryId];
+      if (industry?.worker === "worker") return `${industry.name} с синими работниками`;
+      return `Бесплатное производство: ${industry?.name ?? bonus.industryId}`;
+    }
+    case "ship":
+      if (bonus.shipId === "trade1") return "Корабль с жетоном торговли";
+      if (bonus.shipId === "explore1") return "Корабль с жетоном исследования";
+      return `Бесплатный ${SHIP_BY_ID[bonus.shipId]?.name ?? bonus.shipId}`;
+    case "cubes":
+      if ((bonus.cubes.artisan ?? 0) === 1 && cubeKinds(bonus.cubes) === 1) return "Красный рабочий";
+      if ((bonus.cubes.farmer ?? 0) === 2 && cubeKinds(bonus.cubes) === 1) return "2 зелёных рабочих";
+      if ((bonus.cubes.worker ?? 0) === 2 && cubeKinds(bonus.cubes) === 1) return "2 синих рабочих";
+      return `${(["farmer", "worker", "artisan", "engineer", "investor"] as Tier[])
+        .filter((tier) => (bonus.cubes[tier] ?? 0) > 0)
+        .map((tier) => `${TIER_LABEL[tier]} ${bonus.cubes[tier]}`)
+        .join(", ")}`;
+    case "tokens":
+      if ((bonus.explore ?? 0) > 0 && !(bonus.trade ?? 0)) {
+        return `${bonus.explore} жетонов исследования`;
+      }
+      return `${bonus.trade} жетонов торговли`;
+    case "gold":
+      return `${bonus.amount} золота`;
+    case "upgrade":
+      return `${bonus.count} бесплатных улучшения`;
+  }
+}
+
+function cubeKinds(cubes: Partial<Record<Tier, number>>): number {
+  return (["farmer", "worker", "artisan", "engineer", "investor"] as Tier[])
+    .filter((tier) => (cubes[tier] ?? 0) > 0).length;
+}
+
+export const OLD_WORLD: OldWorldDef[] = (oldWorldTiles as Omit<OldWorldDef, "bonusText">[]).map((tile) => ({
+  ...tile,
+  bonusText: oldWorldBonusText(tile.bonus),
+}));
+export const OLD_WORLD_BY_ID = Object.fromEntries(OLD_WORLD.map((o) => [o.id, o]));
+
+export const NEW_WORLD: NewWorldDef[] = newWorldTiles as NewWorldDef[];
+export const NEW_WORLD_BY_ID = Object.fromEntries(NEW_WORLD.map((o) => [o.id, o]));
 
 export const CUBE_SUPPLY: Record<Tier, number> = {
   farmer: 25,
