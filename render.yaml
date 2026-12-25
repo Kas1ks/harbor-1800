@@ -1,0 +1,25 @@
+databases:
+  - name: harbor-db
+    plan: free
+    region: frankfurt
+    databaseName: harbor
+    user: harbor
+
+services:
+  - type: web
+    name: harbor-1800
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOSTNAME
+        value: "0.0.0.0"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: harbor-db
+          property: connectionString

@@ -2,10 +2,13 @@
   "name": "harbor-session",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build && node scripts/migrate.mjs",
-    "start": "next start",
+    "build": "next build",
+    "start": "node scripts/migrate.mjs && next start --hostname 0.0.0.0",
     "lint": "eslint",
     "test": "tsx src/game/engine.test.ts"
   },
