@@ -7,10 +7,16 @@ import { CardCost, Hand } from "@/components/table/Hand";
 import { IslandBoard } from "@/components/table/IslandBoard";
 import { Market } from "@/components/table/Market";
 import { SupplyBoard } from "@/components/table/SupplyBoard";
-import { CARD_BY_ID, GOODS, OBJECTIVE_BY_ID, OLD_WORLD_BY_ID, NEW_WORLD_BY_ID } from "@/game/data";
-import { GoodIcons, IconLegend, TierIcon, TokenIcon } from "@/game/icons";
-import type { GameAction, GameState } from "@/game/types";
+import { CARD_BY_ID, OBJECTIVE_BY_ID, OLD_WORLD_BY_ID, NEW_WORLD_BY_ID } from "@/game/data";
+import { GoodIcons, TierIcon, TokenIcon } from "@/game/icons";
+import type { GameAction, GameState, PlayerState } from "@/game/types";
 import { TIERS } from "@/game/types";
+
+function shipTokenCount(player: PlayerState, kind: "trade" | "explore") {
+  return player.tiles
+    .filter((tile) => tile.kind === "ship" && tile.shipKind === kind)
+    .reduce((sum, tile) => sum + (tile.tokens ?? 0), 0);
+}
 
 export default function RoomPage() {
   const params = useParams<{ code: string }>();
@@ -21,6 +27,8 @@ export default function RoomPage() {
   const [selected, setSelected] = useState<string>("");
   const [cell, setCell] = useState("");
   const [joinName, setJoinName] = useState("Игрок");
+  const [openObjective, setOpenObjective] = useState<string | null>(null);
+  const [logOpen, setLogOpen] = useState(true);
 
   function currentSeatKey() {
     if (typeof window === "undefined") return "";
@@ -59,6 +67,7 @@ export default function RoomPage() {
   const me = state?.players.find((p) => p.seat === seat) ?? null;
   const myTurn = state?.phase === "playing" && state.current === seat;
   const selectedCell = me?.cells.find((item) => item.id === cell) ?? null;
+  const inGame = !!state && state.phase !== "lobby" && !!me;
 
   function act(action: GameAction) {
     return send({ type: "action", action });
@@ -67,15 +76,34 @@ export default function RoomPage() {
   if (!state) return <main className="wrap"><p>Загрузка стола…</p>{error && <p>{error}</p>}</main>;
 
   return (
-    <main className="wrap">
-      <section className="hero">
+    <main className={inGame ? "table-shell" : "wrap"}>
+      <section className={inGame ? "table-top" : "hero"}>
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <p className="muted">Комната {code}</p>
-            <h1>Гавань 1800</h1>
+            {inGame ? <h1 className="table-title">Гавань 1800</h1> : <h1>Гавань 1800</h1>}
           </div>
           <div className="muted">{state.phase === "lobby" ? "Ожидание" : state.phase === "finished" ? "Партия окончена" : `Ход: ${state.players[state.current]?.name}`}</div>
         </div>
+        {inGame && (
+          <div className="objective-row">
+            {state.objectives.map((id) => {
+              const objective = OBJECTIVE_BY_ID[id];
+              const open = openObjective === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={`objective-chip${open ? " open" : ""}`}
+                  onClick={() => setOpenObjective(open ? null : id)}
+                >
+                  <b>{objective.name}</b>
+                  {open && <span>{objective.text}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {state.phase === "lobby" && (
           <div className="row">
             {state.seats.map((s) => <span key={s.seat}>{s.filled ? s.name : "свободно"}</span>)}
@@ -107,48 +135,16 @@ export default function RoomPage() {
 
       {state.phase !== "lobby" && !me && <p className="panel" style={{ marginTop: 14 }}>Стол открыт, но ваше место не найдено. Займите свободное место или откройте комнату с того же браузера, где начинали партию.</p>}
 
-      {state.phase !== "lobby" && me && (
-        <div className="grid">
-          <aside className="panel">
-            <h2>Задания</h2>
-            {state.objectives.map((id) => <p key={id}><b>{OBJECTIVE_BY_ID[id].name}.</b> {OBJECTIVE_BY_ID[id].text}</p>)}
-            <h2>Журнал</h2>
-            <div className="log">{state.log.slice().reverse().map((line, i) => <div key={i}>{line}</div>)}</div>
-          </aside>
-          <section className="panel">
-            <IslandBoard player={me} selectedCell={cell} onCell={setCell} />
-            <div className="row">
-              <span className="stat"><TokenIcon kind="gold" /> {me.gold}</span>
-              <span className="stat"><TokenIcon kind="trade" /> на кораблях</span>
-              <span className="stat"><TokenIcon kind="explore" /> на кораблях</span>
-            </div>
-            <div className="row">
-              {TIERS.map((tier) => (
-                <span className="stat" key={tier}><TierIcon tier={tier} /> {me.home[tier]} / {me.exhausted[tier]}</span>
-              ))}
-            </div>
-            <Hand cards={me.hand} selected={selected} onSelect={setSelected} />
-            <h3>Сыгранные карты</h3>
-            <div className="cards">
-              {me.played.map((card) => (
-                <div className="card" key={card.uid}>
-                  <b>{CARD_BY_ID[card.defId]?.name ?? "Бонус"}</b>
-                  {CARD_BY_ID[card.defId] && <CardCost card={CARD_BY_ID[card.defId]} />}
-                  <div>{card.activated ? "активирована" : "можно активировать"}</div>
-                  {!card.activated && myTurn && <button onClick={() => {
-                    const effect = CARD_BY_ID[card.defId]?.effect;
-                    act({ type: "activate", cardUid: card.uid, choice: { newWorldGood: effect?.type === "newWorld" ? effect.goods[0] : undefined, tuck: [] } });
-                  }}>Активировать</button>}
-                </div>
-              ))}
-            </div>
-            <h3>Острова</h3>
-            <p>Старый Свет: {me.oldWorld.map((id) => OLD_WORLD_BY_ID[id]?.name).join(", ") || "нет"}</p>
-            <p>Новый Свет: {me.newWorld.length === 0 ? "нет" : me.newWorld.map((id) => (
-              <span className="stat" key={id}>{NEW_WORLD_BY_ID[id]?.name} <GoodIcons goods={NEW_WORLD_BY_ID[id]?.goods ?? []} /></span>
-            ))}</p>
-            <p>Экспедиции: {me.expeditions.length}</p>
-            <ActionBar myTurn={!!myTurn} selected={selected} objectives={state.objectives} onAct={act} />
+      {inGame && me && (
+        <div className={`table-desktop${logOpen ? "" : " log-collapsed"}`}>
+          <div className="rival-standin panel">
+            <h2>Соперники</h2>
+            {state.players.filter((p) => p.seat !== seat).map((p) => (
+              <p key={p.seat}>{p.name}: рука {p.hand.length}, сыграно {p.played.length}, золото {p.gold}, построек {p.tiles.length}</p>
+            ))}
+          </div>
+
+          <section className="table-field panel">
             <Market
               supply={state.supply}
               selectedKind={selectedCell?.kind ?? null}
@@ -157,24 +153,94 @@ export default function RoomPage() {
               onShipyard={(shipyardId) => act({ type: "expandShipyard", shipyardId, cellId: cell, pay: {} })}
               onShip={(shipId) => act({ type: "expandShips", ships: [{ shipId, cellId: cell }], pay: {} })}
             />
+          </section>
+
+          <section className="table-supply panel">
             <SupplyBoard
               supply={state.supply}
               decks={state.decks}
               oldWorldDeck={state.oldWorldDeck}
               newWorldDeck={state.newWorldDeck}
             />
-            <h3>Иконки</h3>
-            <IconLegend goods={GOODS} />
-            <h3>Соперники</h3>
-            {state.players.filter((p) => p.seat !== seat).map((p) => (
-              <p key={p.seat}>{p.name}: рука {p.hand.length}, сыграно {p.played.length}, золото {p.gold}, построек {p.tiles.length}</p>
-            ))}
-            {state.scores && (
-              <div>
-                <h3>Итог</h3>
-                {state.scores.map((line) => <p key={line.seat}>{line.name}: {line.total}</p>)}
+          </section>
+
+          <section className="table-player panel">
+            <div className="player-island">
+              <h2>Свой остров</h2>
+              <IslandBoard player={me} selectedCell={cell} onCell={setCell} />
+            </div>
+            <div className="player-side">
+              <div className="player-stock">
+                <span className="stat"><TokenIcon kind="gold" /> {me.gold}</span>
+                <span className="stat"><TokenIcon kind="trade" /> {shipTokenCount(me, "trade")}</span>
+                <span className="stat"><TokenIcon kind="explore" /> {shipTokenCount(me, "explore")}</span>
+                {TIERS.map((tier) => (
+                  <span className="stat" key={tier}><TierIcon tier={tier} /> {me.home[tier]} / {me.exhausted[tier]}</span>
+                ))}
+                <span className="stat">Экспедиции: {me.expeditions.length}</span>
               </div>
+              <div className="world-plaques">
+                <div>
+                  <h3>Старый Свет</h3>
+                  <div className="plaque-row">
+                    {me.oldWorld.length === 0 ? <span className="muted-ink">нет</span> : me.oldWorld.map((id) => (
+                      <span className="world-plaque" key={id}>
+                        <b>{OLD_WORLD_BY_ID[id]?.name}</b>
+                        <span>{OLD_WORLD_BY_ID[id]?.bonusText}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <h3>Новый Свет</h3>
+                  <div className="plaque-row">
+                    {me.newWorld.length === 0 ? <span className="muted-ink">нет</span> : me.newWorld.map((id) => (
+                      <span className="world-plaque" key={id}>
+                        <b>{NEW_WORLD_BY_ID[id]?.name}</b>
+                        <GoodIcons goods={NEW_WORLD_BY_ID[id]?.goods ?? []} />
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <h3>Сыгранные карты</h3>
+              <div className="cards">
+                {me.played.map((card) => (
+                  <div className="card" key={card.uid}>
+                    <b>{CARD_BY_ID[card.defId]?.name ?? "Бонус"}</b>
+                    {CARD_BY_ID[card.defId] && <CardCost card={CARD_BY_ID[card.defId]} />}
+                    <div>{card.activated ? "активирована" : "можно активировать"}</div>
+                    {!card.activated && myTurn && <button onClick={() => {
+                      const effect = CARD_BY_ID[card.defId]?.effect;
+                      act({ type: "activate", cardUid: card.uid, choice: { newWorldGood: effect?.type === "newWorld" ? effect.goods[0] : undefined, tuck: [] } });
+                    }}>Активировать</button>}
+                  </div>
+                ))}
+              </div>
+              {state.scores && (
+                <div>
+                  <h3>Итог</h3>
+                  {state.scores.map((line) => <p key={line.seat}>{line.name}: {line.total}</p>)}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <aside className="table-log panel">
+            <div className="log-head">
+              <h2>Журнал</h2>
+              <button type="button" className="log-toggle" onClick={() => setLogOpen((open) => !open)}>
+                {logOpen ? "Свернуть" : "Открыть"}
+              </button>
+            </div>
+            {logOpen && (
+              <div className="log">{state.log.slice().reverse().map((line, i) => <div key={i}>{line}</div>)}</div>
             )}
+          </aside>
+
+          <section className="table-hand panel">
+            <Hand cards={me.hand} selected={selected} onSelect={setSelected} />
+            <ActionBar myTurn={!!myTurn} selected={selected} objectives={state.objectives} onAct={act} />
           </section>
         </div>
       )}
