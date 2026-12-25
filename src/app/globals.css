@@ -43,6 +43,133 @@ a { color: #f0d7a8; }
 .market-stack.dim { opacity: 0.38; }
 .remain { font-weight: 700; min-width: 1.2em; }
 .supply-board p { margin: 8px 0 0; font-size: 13px; }
+.supply-board { display: grid; gap: 8px; min-width: 0; }
+.supply-section { display: grid; gap: 4px; min-width: 0; }
+.supply-board h4 {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b6254;
+}
+.supply-residents,
+.supply-tokens,
+.supply-decks,
+.supply-islands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.supply-stack {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 56px;
+  max-width: 78px;
+}
+.supply-stack.empty { opacity: 0.42; }
+.supply-stack-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1;
+}
+.supply-stack-name {
+  font-size: 10px;
+  line-height: 1.15;
+  text-align: center;
+  color: #5c564c;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  max-width: 100%;
+}
+.cube-pile, .token-pile, .deck-pile, .island-pile {
+  position: relative;
+  width: 36px;
+}
+.cube-icon, .token-icon {
+  position: absolute;
+  left: 50%;
+  display: block;
+  transform: translateX(-50%);
+}
+.cube-icon { bottom: calc(var(--lift, 0) * 5px); }
+.token-icon { bottom: calc(var(--lift, 0) * 4px); }
+.cube-pile .icon, .token-pile .icon, .table-supply .cube-pile .icon, .table-supply .token-pile .icon {
+  width: 20px;
+  height: 20px;
+}
+.cube-piece, .token-chip {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  opacity: 0.28;
+}
+.cube-piece {
+  bottom: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+  transform: translateX(-50%) rotate(45deg);
+}
+.token-chip {
+  bottom: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.cube-farmer { background: #3f9a45; }
+.cube-worker { background: #2f6fbf; }
+.cube-artisan { background: #c4453a; }
+.cube-engineer { background: #7a4aa8; }
+.cube-investor { background: #2aa8a0; }
+.token-gold { background: #e0b43a; border: 1px solid #9a7420; }
+.token-trade { background: #b87333; border: 1px solid #7a4a1e; }
+.token-explore { background: #c5cdd4; border: 1px solid #6d7882; }
+.deck-pile { width: 38px; }
+.deck-card {
+  position: absolute;
+  left: calc(3px + var(--lift, 0) * 2px);
+  bottom: calc(var(--lift, 0) * 3px);
+  width: 24px;
+  height: 32px;
+  border-radius: 3px;
+  border: 1px solid #0e282e;
+  box-shadow: 1px 1px 0 rgba(14, 40, 46, 0.2);
+}
+.deck-card.ghost { opacity: 0.3; box-shadow: none; }
+.deck-basic { background: repeating-linear-gradient(135deg, #2a5a48, #2a5a48 4px, #21483a 4px, #21483a 8px); }
+.deck-advanced { background: repeating-linear-gradient(135deg, #6b3d2a, #6b3d2a 4px, #542f20 4px, #542f20 8px); }
+.deck-newWorld { background: repeating-linear-gradient(135deg, #1d6a78, #1d6a78 4px, #16545f 4px, #16545f 8px); }
+.deck-expedition { background: repeating-linear-gradient(135deg, #4a3d6b, #4a3d6b 4px, #3a3054 4px, #3a3054 8px); }
+.island-pile { width: 40px; }
+.island-tile {
+  position: absolute;
+  left: calc(2px + var(--lift, 0) * 2px);
+  bottom: calc(var(--lift, 0) * 4px);
+  width: 30px;
+  height: 20px;
+  border-radius: 6px 10px 7px 8px;
+  border: 1px solid #2a241c;
+  box-shadow: 1px 1px 0 rgba(28, 36, 33, 0.22);
+}
+.island-tile.ghost { opacity: 0.3; box-shadow: none; }
+.island-old { background: linear-gradient(#7eafc0 0 34%, #d7c08a 34% 62%, #6d9a55 62%); }
+.island-new { background: linear-gradient(#6aa8c4 0 38%, #e0c48a 38% 58%, #3f8a62 58%); }
+.table-supply .supply-board { gap: 6px; }
+.table-supply .supply-residents,
+.table-supply .supply-tokens,
+.table-supply .supply-decks,
+.table-supply .supply-islands {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 6px;
+}
+.table-supply .supply-stack { max-width: none; flex: none; width: 100%; }
+.table-supply .supply-stack-name { font-size: 9px; }
 .cards { display: flex; gap: 8px; overflow: auto; padding-bottom: 6px; }
 .card { min-width: 150px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px; color: var(--ink); }
 .card.selected { outline: 2px solid var(--brass); }
@@ -448,4 +575,24 @@ button .stat { color: inherit; }
   }
   .rival-view-body { grid-template-columns: 1fr; }
   .rival-view .cell { min-height: 58px; padding: 4px; font-size: 11px; }
+  .table-desktop.tab-market .table-supply {
+    flex: 0 0 auto;
+    min-height: 196px;
+    max-height: min(38vh, 280px);
+    overflow: auto;
+  }
+  .table-supply .supply-residents,
+  .table-supply .supply-tokens,
+  .table-supply .supply-decks,
+  .table-supply .supply-islands {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .table-supply .supply-stack {
+    flex: 1 1 64px;
+    max-width: 80px;
+    width: auto;
+  }
+  .table-supply .supply-stack-name { font-size: 10px; }
 }
