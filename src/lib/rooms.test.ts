@@ -30,6 +30,28 @@ async function main() {
   );
   assert(unknown.status === 400, "неизвестный POST отвечает 400");
 
+  const earlyStart = await POST(
+    new Request(`http://harbor.test/api/rooms/${created.code}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${created.seatKey}` },
+      body: JSON.stringify({ type: "start" }),
+    }),
+    { params: Promise.resolve({ code: created.code }) },
+  );
+  assert(earlyStart.status === 400, "партию нельзя начать в одиночку");
+
+  const botsPosted = await POST(
+    new Request(`http://harbor.test/api/rooms/${created.code}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${created.seatKey}` },
+      body: JSON.stringify({ type: "bots", count: 1 }),
+    }),
+    { params: Promise.resolve({ code: created.code }) },
+  );
+  const botsBody = await readJson(botsPosted);
+  const botsState = botsBody.body.state as { seats?: { isBot: boolean; filled: boolean }[] } | undefined;
+  assert(botsPosted.status === 200 && botsState?.seats?.[1]?.isBot === true, "создатель добавляет выбранное число ботов");
+
   await POST(
     new Request(`http://harbor.test/api/rooms/${created.code}`, {
       method: "POST",
@@ -67,13 +89,14 @@ async function main() {
   const listed = await createPOST(new Request("http://harbor.test/api/rooms", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: "Тест", playerCount: 3, turnLimitSec: 120 }),
+    body: JSON.stringify({ name: "Тест", playerCount: 3, turnLimitSec: 120, botCount: 0 }),
   }));
   assert(listed.status === 200, "создание комнаты через API проходит");
   const listedBody = await listed.json() as { code?: string };
   if (listedBody.code) {
     const listedRoom = await readRoom(listedBody.code, 0);
     assert(listedRoom.unchanged === false && listedRoom.state.turnLimitSec === 120, "создание комнаты сохраняет таймер");
+    assert(listedRoom.unchanged === false && listedRoom.state.seats.filter((seat) => seat.filled && seat.isBot).length === 0, "комнату можно создать без ботов");
     await sql("delete from room_history where code = $1", [listedBody.code]).catch(() => undefined);
     await sql("delete from room_seats where code = $1", [listedBody.code]);
     await sql("delete from rooms where code = $1", [listedBody.code]);

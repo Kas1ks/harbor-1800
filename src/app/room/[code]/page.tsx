@@ -841,11 +841,31 @@ export default function RoomPage() {
             <div className="room-seats">
               {state.seats.map((s) => (
                 <span key={s.seat} className={`room-seat${s.filled ? " filled" : ""}`}>
-                  {s.filled ? s.name : "свободно"}
+                  {s.filled ? (s.isBot ? `${s.name} · бот` : s.name) : "свободно"}
                 </span>
               ))}
             </div>
             <div className="row">
+              {seat === state.hostSeat ? (
+                <label className="room-timer-pick">
+                  Боты
+                  <select
+                    value={state.seats.filter((item) => item.filled && item.isBot).length}
+                    onChange={(event) => void send({ type: "bots", count: Number(event.target.value) })}
+                    aria-label="Число ботов"
+                  >
+                    {Array.from({ length: state.seats.length - state.seats.filter((item) => item.filled && !item.isBot).length + 1 }, (_, value) => (
+                      <option key={value} value={value}>{value === 0 ? "Без ботов" : value === 1 ? "1 бот" : `${value} бота`}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <span className="muted">
+                  {state.seats.some((item) => item.filled && item.isBot)
+                    ? `Боты: ${state.seats.filter((item) => item.filled && item.isBot).length}`
+                    : "Без ботов"}
+                </span>
+              )}
               {seat === state.hostSeat ? (
                 <label className="room-timer-pick">
                   Таймер хода
@@ -862,8 +882,18 @@ export default function RoomPage() {
               ) : (
                 <span className="muted">Таймер хода: {turnLimitLabel(turnLimitSec)}</span>
               )}
-              {seat === state.hostSeat && <button onClick={() => send({ type: "start" })}>Начать, боты займут пустые места</button>}
+              {seat === state.hostSeat && (
+                <button
+                  onClick={() => send({ type: "start" })}
+                  disabled={state.seats.filter((item) => item.filled).length < 2}
+                >
+                  Начать
+                </button>
+              )}
             </div>
+            {seat === state.hostSeat && state.seats.filter((item) => item.filled).length < 2 && (
+              <p className="muted">Для старта нужны хотя бы два игрока. Добавьте бота или дождитесь друга.</p>
+            )}
             <section className="panel room-lobby-chat">
               <h2>Чат</h2>
               <RoomChat

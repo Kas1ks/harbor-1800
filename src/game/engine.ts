@@ -412,15 +412,73 @@ export function fillSeat(state: GameState, seat: number, name: string, isBot: bo
   note(state, `${name} занимает место ${seat + 1}`);
 }
 
+export function lobbyHumanSeats(state: GameState) {
+  return state.seats.filter((seat) => seat.filled && !seat.isBot);
+}
+
+export function lobbyBotCount(state: GameState) {
+  return state.seats.filter((seat) => seat.filled && seat.isBot).length;
+}
+
+export function lobbyMaxBots(state: GameState) {
+  return Math.max(0, state.seats.length - lobbyHumanSeats(state).length);
+}
+
+export function setLobbyBotCount(state: GameState, count: number): Map<number, number> {
+  if (state.phase !== "lobby") throw new Error("Ботов можно выбрать до начала партии");
+  if (!Number.isInteger(count)) throw new Error("Некорректное число ботов");
+  const humans = lobbyHumanSeats(state);
+  const maxBots = lobbyMaxBots(state);
+  if (count < 0 || count > maxBots) throw new Error("Некорректное число ботов");
+  const map = new Map<number, number>();
+  humans.forEach((human, index) => map.set(human.seat, index));
+  const alreadyPacked = humans.every((human, index) => human.seat === index)
+    && lobbyBotCount(state) === count
+    && state.seats.slice(humans.length, humans.length + count).every((seat) => seat.filled && seat.isBot)
+    && state.seats.slice(humans.length + count).every((seat) => !seat.filled);
+  if (alreadyPacked) return map;
+
+  const capacity = state.seats.length;
+  const nextSeats: GameState["seats"] = Array.from({ length: capacity }, (_, seat) => ({
+    seat,
+    name: "",
+    isBot: false,
+    filled: false,
+  }));
+  humans.forEach((human, index) => {
+    nextSeats[index] = { seat: index, name: human.name, isBot: false, filled: true };
+  });
+  for (let index = 0; index < count; index++) {
+    const seat = humans.length + index;
+    nextSeats[seat] = { seat, name: `Бот ${index + 1}`, isBot: true, filled: true };
+  }
+  state.seats = nextSeats;
+  state.hostSeat = map.get(state.hostSeat) ?? 0;
+  if (Array.isArray(state.chat)) {
+    state.chat = state.chat.map((message) => ({
+      ...message,
+      seat: map.get(message.seat) ?? message.seat,
+    }));
+  }
+  note(state, count ? `Ботов за столом: ${count}` : "Партия без ботов");
+  return map;
+}
+
+function closeLobbySeats(state: GameState) {
+  let seenEmpty = false;
+  for (const seat of state.seats) {
+    if (!seat.filled) seenEmpty = true;
+    else if (seenEmpty) throw new Error("Места стола собраны с пропуском");
+  }
+  const filled = state.seats.filter((seat) => seat.filled);
+  if (filled.length < 2) throw new Error("Нужно хотя бы два игрока");
+  state.seats = filled.map((seat, index) => ({ ...seat, seat: index }));
+  state.playerCount = filled.length;
+}
+
 export function startGame(state: GameState, firstSeat?: number) {
   if (state.phase !== "lobby") throw new Error("Партия уже началась");
-  for (const seat of state.seats) {
-    if (!seat.filled) {
-      seat.filled = true;
-      seat.isBot = true;
-      seat.name = `Бот ${seat.seat + 1}`;
-    }
-  }
+  closeLobbySeats(state);
   state.supply = emptySupply();
   state.decks.basic = shuffle(state, CARDS.filter((c) => c.deck === "basic").map((c) => c.id));
   state.decks.advanced = shuffle(state, CARDS.filter((c) => c.deck === "advanced").map((c) => c.id));

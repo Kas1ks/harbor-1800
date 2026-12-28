@@ -156,6 +156,8 @@ const coverState = fresh(47);
 }
 
 const bots = createLobby(3, "Хост", 11);
+fillSeat(bots, 1, "Бот 1", true);
+fillSeat(bots, 2, "Бот 2", true);
 startGame(bots);
 bots.players.forEach((p) => {
   p.isBot = true;

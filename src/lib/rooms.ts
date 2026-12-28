@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { addChat, applyAction, applyTimeout, createLobby, ensureHomeIsland, ensureSocial, fillSeat, setTurnLimit, startGame, turnExpired, viewFor } from "@/game/engine";
+import { addChat, applyAction, applyTimeout, createLobby, ensureHomeIsland, ensureSocial, fillSeat, setLobbyBotCount, setTurnLimit, startGame, turnExpired, viewFor } from "@/game/engine";
 import { runBots } from "@/game/bot";
 import type { GameAction, GameState } from "@/game/types";
 import { sql, withSqlTx, type SqlQuery } from "./db";
@@ -142,9 +142,18 @@ async function historyDepth(room: string): Promise<number> {
   return rows.length;
 }
 
-export async function createRoom(playerCount: number, hostName: string, viewerSub: string, turnLimitSec?: number) {
+async function remapHumanSeats(query: SqlQuery, room: string, map: Map<number, number>) {
+  if ([...map.entries()].every(([from, to]) => from === to)) return;
+  await query("update room_seats set seat = -1 - seat where code = $1", [room]);
+  for (const [from, to] of map) {
+    await query("update room_seats set seat = $1 where code = $2 and seat = $3", [to, room, -1 - from]);
+  }
+}
+
+export async function createRoom(playerCount: number, hostName: string, viewerSub: string, turnLimitSec?: number, botCount = 0) {
   await purgeStaleRooms();
   const state = createLobby(playerCount, hostName, randomSeed(), turnLimitSec);
+  if (botCount) setLobbyBotCount(state, botCount);
   const seatKey = newSeatKey();
   for (let i = 0; i < 8; i++) {
     const room = code();
@@ -227,12 +236,30 @@ export async function joinRoom(room: string, name: string, viewerSub: string, pr
 }
 
 export async function startRoom(room: string, seat: number) {
-  const loaded = await load(room);
-  if (seat !== loaded.state.hostSeat) throw new Error("Начать может только создатель");
-  const previous = structuredClone(loaded.state);
-  startGame(loaded.state);
-  const next = runBots(loaded.state);
-  await commit(room, loaded.version, previous, next);
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    if (seat !== loaded.state.hostSeat) throw new Error("Начать может только создатель");
+    const previous = structuredClone(loaded.state);
+    startGame(loaded.state);
+    const next = runBots(loaded.state);
+    const seq = await remember(room, previous, query);
+    try {
+      await save(room, loaded.version, next, query);
+    } catch (error) {
+      await forget(room, seq, query);
+      throw error;
+    }
+  });
+}
+
+export async function botsRoom(room: string, seat: number, count: number) {
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    if (seat !== loaded.state.hostSeat) throw new Error("Ботов выбирает создатель");
+    const map = setLobbyBotCount(loaded.state, count);
+    await remapHumanSeats(query, room, map);
+    await save(room, loaded.version, loaded.state, query);
+  });
 }
 
 export async function expireTurnIfNeeded(room: string) {

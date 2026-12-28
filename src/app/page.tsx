@@ -113,6 +113,7 @@ export default function HomePage() {
   const router = useRouter();
   const [name, setName] = useState("Игрок");
   const [count, setCount] = useState(3);
+  const [bots, setBots] = useState(0);
   const [turnLimitSec, setTurnLimitSec] = useState<number>(DEFAULT_TURN_LIMIT_SEC);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -123,10 +124,13 @@ export default function HomePage() {
   useEffect(() => {
     const savedName = localStorage.getItem("harbor-name");
     const savedCount = Number(localStorage.getItem("harbor-seats"));
+    const savedBots = Number(localStorage.getItem("harbor-bots"));
     const savedTimerRaw = localStorage.getItem("harbor-timer");
     const savedTimer = savedTimerRaw == null || savedTimerRaw === "" ? NaN : Number(savedTimerRaw);
     if (savedName) setName(savedName);
+    const nextCount = savedCount >= 2 && savedCount <= 4 ? savedCount : 3;
     if (savedCount >= 2 && savedCount <= 4) setCount(savedCount);
+    if (Number.isInteger(savedBots) && savedBots >= 0 && savedBots < nextCount) setBots(savedBots);
     if ((TURN_LIMITS as readonly number[]).includes(savedTimer)) setTurnLimitSec(savedTimer);
     setReady(true);
     void fetch("/api/catalog")
@@ -148,6 +152,11 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!ready) return;
+    localStorage.setItem("harbor-bots", String(bots));
+  }, [bots, ready]);
+
+  useEffect(() => {
+    if (!ready) return;
     localStorage.setItem("harbor-timer", String(turnLimitSec));
   }, [turnLimitSec, ready]);
 
@@ -160,15 +169,22 @@ export default function HomePage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [panel]);
 
+  function changeCount(next: number) {
+    setCount(next);
+    setBots((current) => Math.min(current, next - 1));
+  }
+
   async function create(botsOnly: boolean) {
     if (busy) return;
+    const botCount = botsOnly ? (bots > 0 ? bots : count - 1) : bots;
+    const playerCount = botsOnly ? botCount + 1 : count;
     setBusy(true);
     setError("");
     try {
       const res = await fetch("/api/rooms", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ name, playerCount: count, turnLimitSec }),
+        body: JSON.stringify({ name, playerCount, turnLimitSec, botCount }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -244,7 +260,7 @@ export default function HomePage() {
             <button type="button" className="lobby-mode lobby-mode-bots" onClick={() => create(true)} disabled={busy}>
               <span className="lobby-mode-icon"><ShipIcon /></span>
               <strong>Играть с ботами</strong>
-              <span>Одиночная игра на 2–4 места</span>
+              <span>Сразу начать против выбранных ботов</span>
             </button>
           </div>
 
@@ -274,10 +290,18 @@ export default function HomePage() {
             </label>
             <label className="lobby-field">
               <span><SeatIcon /> Количество мест</span>
-              <select value={count} onChange={(e) => setCount(Number(e.target.value))} aria-label="Число мест">
+              <select value={count} onChange={(e) => changeCount(Number(e.target.value))} aria-label="Число мест">
                 <option value={2}>2 места</option>
                 <option value={3}>3 места</option>
                 <option value={4}>4 места</option>
+              </select>
+            </label>
+            <label className="lobby-field">
+              <span>Боты</span>
+              <select value={bots} onChange={(e) => setBots(Number(e.target.value))} aria-label="Число ботов">
+                {Array.from({ length: count }, (_, value) => (
+                  <option key={value} value={value}>{value === 0 ? "Без ботов" : value === 1 ? "1 бот" : `${value} бота`}</option>
+                ))}
               </select>
             </label>
             <label className="lobby-field">
@@ -309,7 +333,7 @@ export default function HomePage() {
             {panel === "rules" && (
               <>
                 <h2 id="lobby-dialog-title">Правила</h2>
-                <p>Партия идёт за столом на 2–4 места. Пустые места занимают боты. Первый игрок выбирается случайно. В свой ход сыграйте карту жителя или возьмите карты, затем развивайте остров.</p>
+                <p>Партия идёт за столом на 2–4 места. Ботов можно не добавлять или выбрать, сколько их сядет за стол. Пустые места остаются свободными, пока создатель не начнёт партию. Первый игрок выбирается случайно. В свой ход сыграйте карту жителя или возьмите карты, затем развивайте остров.</p>
                 <ul>
                   <li>Производства на острове дают товары, если на плашке есть рабочий.</li>
                   <li>Товары тратятся на стройку, торговлю, корабли и карты жителей.</li>
@@ -326,7 +350,7 @@ export default function HomePage() {
               <>
                 <h2 id="lobby-dialog-title">Об игре</h2>
                 <p>Гавань 1800 — неофициальная онлайн-партия по мотивам индустриальной настольной игры. Карты, острова и оформление сделаны заново.</p>
-                <p>Создайте комнату и передайте код друзьям или сразу начните партию против ботов. Место за столом хранится в этом браузере, отдельный вход не нужен.</p>
+                <p>Создайте комнату и передайте код друзьям или сразу начните партию против выбранного числа ботов. Место за столом хранится в этом браузере, отдельный вход не нужен.</p>
               </>
             )}
             {panel === "settings" && (
@@ -338,10 +362,18 @@ export default function HomePage() {
                 </label>
                 <label className="lobby-field">
                   <span><SeatIcon /> Мест за столом</span>
-                  <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+                  <select value={count} onChange={(e) => changeCount(Number(e.target.value))}>
                     <option value={2}>2 места</option>
                     <option value={3}>3 места</option>
                     <option value={4}>4 места</option>
+                  </select>
+                </label>
+                <label className="lobby-field">
+                  <span>Боты</span>
+                  <select value={bots} onChange={(e) => setBots(Number(e.target.value))}>
+                    {Array.from({ length: count }, (_, value) => (
+                      <option key={value} value={value}>{value === 0 ? "Без ботов" : value === 1 ? "1 бот" : `${value} бота`}</option>
+                    ))}
                   </select>
                 </label>
                 <label className="lobby-field">
@@ -352,7 +384,7 @@ export default function HomePage() {
                     ))}
                   </select>
                 </label>
-                <p>Имя, число мест и таймер запоминаются в этом браузере и подставляются при следующем входе.</p>
+                <p>Имя, число мест, боты и таймер запоминаются в этом браузере и подставляются при следующем входе.</p>
               </>
             )}
           </section>

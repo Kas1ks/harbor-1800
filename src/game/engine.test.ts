@@ -1,5 +1,5 @@
 import { CARD_BY_ID, EXPEDITION_BY_ID, EXPEDITIONS, HIRE_COST, HIRE_CUBE_COST, INDUSTRY_BY_ID, OLD_WORLD_BY_ID, SHIP_BY_ID, SHIPYARD_BY_ID, UPGRADE_COST, UPGRADE_CUBE_COST } from "./data";
-import { actionNeed, addChat, applyAction, applyTimeout, bestExpeditionPicks, buildScores, canTakeMainAction, createLobby, cubeTotal, ensureHomeIsland, ensureSocial, expeditionFillNeed, fillSeat, goodBuyOffers, planPayment, setTurnLimit, startGame, turnExpired, viewFor } from "./engine";
+import { actionNeed, addChat, applyAction, applyTimeout, bestExpeditionPicks, buildScores, canTakeMainAction, createLobby, cubeTotal, ensureHomeIsland, ensureSocial, expeditionFillNeed, fillSeat, goodBuyOffers, lobbyBotCount, planPayment, setLobbyBotCount, setTurnLimit, startGame, turnExpired, viewFor } from "./engine";
 import { runBots } from "./bot";
 import type { GameState } from "./types";
 import { canAddUpgradeStep } from "./upgrade";
@@ -665,6 +665,8 @@ const cardGoods = fresh(36);
 }
 
 const bots = createLobby(3, "Хост", 11);
+fillSeat(bots, 1, "Бот 1", true);
+fillSeat(bots, 2, "Бот 2", true);
 startGame(bots);
 bots.players.forEach((p) => {
   p.isBot = true;
@@ -1030,5 +1032,22 @@ const staleSocial = createLobby(2, "Хост", 3);
 delete (staleSocial as { chat?: unknown }).chat;
 ensureSocial(staleSocial);
 assert(Array.isArray(staleSocial.chat), "старое лобби получает пустой чат");
+
+const solo = createLobby(3, "Хост", 5);
+throws(() => startGame(solo), "одному игроку нельзя начать партию");
+const humansOnly = createLobby(3, "Хост", 6);
+fillSeat(humansOnly, 1, "Гость", false);
+startGame(humansOnly, 0);
+assert(humansOnly.players.length === 2, "пустые места без ботов не входят в партию");
+assert(humansOnly.players.every((player) => !player.isBot), "партия без ботов остаётся без ботов");
+const mixed = createLobby(4, "Хост", 8);
+setLobbyBotCount(mixed, 1);
+fillSeat(mixed, 2, "Гость", false);
+assert(mixed.seats[1]?.isBot && mixed.seats[2]?.name === "Гость", "друг садится на свободное место после бота");
+const packed = setLobbyBotCount(mixed, 2);
+assert(packed.get(2) === 1, "при смене числа ботов люди собираются без пропуска");
+assert(lobbyBotCount(mixed) === 2 && mixed.seats[1]?.name === "Гость" && mixed.seats[2]?.isBot && mixed.seats[3]?.isBot, "боты занимают места после людей");
+startGame(mixed, 0);
+assert(mixed.players.length === 4 && mixed.players.filter((player) => player.isBot).length === 2, "старт сохраняет выбранных ботов");
 
 finish(`engine ${after.turn} ${after.players.map((p) => `${p.played.length}/${p.hand.length}`).join(" ")}`);
