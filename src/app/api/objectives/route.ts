@@ -1,18 +1,17 @@
-import { readFile, writeFile } from "fs/promises";
-import path from "path";
-import { isObjectiveEffect, objectiveText } from "@/game/data";
+import { bundledCatalog, isObjectiveEffect, objectiveText } from "@/game/data";
 import { normalizeCardName, suggestUniqueName } from "@/game/cardTable";
 import { validateObjectiveKind } from "@/game/objectiveTable";
 import type { ObjectiveDef } from "@/game/types";
+import { readCatalogPart, writeCatalogPart } from "@/lib/catalog";
+import { writeLocalCatalogFile } from "@/lib/catalogFiles";
 import { deckAccessResponse } from "@/lib/deckAccess";
 
-const FILE = path.join(process.cwd(), "src/game/objectives.json");
-
 export async function GET(request: Request) {
-  const denied = deckAccessResponse(request);
+  const denied = await deckAccessResponse(request);
   if (denied) return denied;
-  const raw = await readFile(FILE, "utf8");
-  const objectives = (JSON.parse(raw) as Omit<ObjectiveDef, "text" | "effect">[]).map((item) => ({
+  const stored = await readCatalogPart<Omit<ObjectiveDef, "text" | "effect">[]>("objectives");
+  const source = stored ?? bundledCatalog().objectives;
+  const objectives = source.map((item) => ({
     ...item,
     effect: isObjectiveEffect(item.kind),
     text: objectiveText(item.kind),
@@ -21,7 +20,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const denied = deckAccessResponse(request);
+  const denied = await deckAccessResponse(request);
   if (denied) return denied;
   const body = await request.json();
   if (!Array.isArray(body) || body.length === 0) {
@@ -49,7 +48,8 @@ export async function PUT(request: Request) {
       }
       seen.add(key);
     }
-    await writeFile(FILE, `${JSON.stringify(objectives, null, 2)}\n`, "utf8");
+    await writeCatalogPart("objectives", objectives);
+    await writeLocalCatalogFile("src/game/objectives.json", objectives);
     return Response.json({ ok: true, count: objectives.length });
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : "Не удалось сохранить" }, { status: 400 });

@@ -1,20 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { HIRE_COST, OBJECTIVE_BY_ID, UPGRADE_COST } from "@/game/data";
+import { useEffect, useState } from "react";
+import { cubeCostList, hireCostCubes, hireCostGoods, OBJECTIVE_BY_ID, UPGRADE_COST, UPGRADE_CUBE_COST } from "@/game/data";
 import { GoodIcons, TierIcon, TokenIcons } from "@/game/icons";
 import type { GameAction, PlayerState, Tier } from "@/game/types";
 import { TIER_LABEL, TIERS } from "@/game/types";
-
-const NEXT: Record<Tier, Tier | null> = {
-  farmer: "worker",
-  worker: "artisan",
-  artisan: "engineer",
-  engineer: "investor",
-  investor: null,
-};
-
-type UpgradeStep = { tier: Tier; from: "home" | string };
+import { NEXT_TIER as NEXT, canAddUpgradeStep } from "@/game/upgrade";
 
 function shipyardCount(player: PlayerState) {
   const placed = new Set(player.cells.map((cell) => cell.tileUid).filter(Boolean));
@@ -25,43 +16,15 @@ function exploreCost(count: number) {
   return count + 1;
 }
 
-function upgradeSources(player: PlayerState, taken: UpgradeStep[]): UpgradeStep[] {
-  const home = { ...player.home };
-  const exhausted = { ...player.exhausted };
-  const workplaces = player.tiles.flatMap((tile) => tile.workplaces.map((workplace) => ({ from: tile.uid, cube: workplace.cube })));
-  for (const step of taken) {
-    const next = NEXT[step.tier];
-    if (!next) continue;
-    if (step.from === "home" && home[step.tier] > 0) {
-      home[step.tier] -= 1;
-      home[next] += 1;
-    } else if (step.from === "exhausted-slot" && exhausted[step.tier] > 0) {
-      exhausted[step.tier] -= 1;
-      exhausted[next] += 1;
-    } else {
-      const workplace = workplaces.find((item) => item.from === step.from && item.cube === step.tier);
-      if (workplace) workplace.cube = next;
-    }
-  }
-  const sources: UpgradeStep[] = [];
-  for (const tier of TIERS) {
-    if (!NEXT[tier]) continue;
-    for (let i = 0; i < home[tier]; i++) sources.push({ tier, from: "home" });
-    for (let i = 0; i < exhausted[tier]; i++) sources.push({ tier, from: "exhausted-slot" });
-  }
-  for (const workplace of workplaces) {
-    if (workplace.cube && NEXT[workplace.cube]) sources.push({ tier: workplace.cube, from: workplace.from });
-  }
-  return sources;
-}
-
 export function ActionBar({
   myTurn,
   canMain,
   open,
   player,
+  supplyCubes,
   selected,
   objectives,
+  usedObjectives,
   pendingShips,
   resetKey,
   error,
@@ -77,8 +40,10 @@ export function ActionBar({
   canMain: boolean;
   open: boolean;
   player: PlayerState;
+  supplyCubes: Record<Tier, number>;
   selected: string[];
   objectives: string[];
+  usedObjectives: string[];
   pendingShips: { shipId: string; cellId: string }[];
   resetKey: number;
   error?: string;
@@ -91,41 +56,55 @@ export function ActionBar({
   onAct: (action: GameAction) => void;
 }) {
   const [hire, setHire] = useState<Tier[]>([]);
-  const [upgrades, setUpgrades] = useState<UpgradeStep[]>([]);
+  const [upgrades, setUpgrades] = useState<Tier[]>([]);
+  const [swapConfirm, setSwapConfirm] = useState(false);
   const yards = shipyardCount(player);
   const oldCost = exploreCost(player.oldWorld.length);
   const newCost = exploreCost(player.newWorld.length);
-  const hireGoods = hire.flatMap((tier) => HIRE_COST[tier]);
-  const upgradeGoods = upgrades.flatMap((step) => {
-    const next = NEXT[step.tier];
-    return next ? UPGRADE_COST[`${step.tier}>${next}`] ?? [] : [];
+  const hireGoods = hireCostGoods(hire);
+  const hireCubes = cubeCostList(hireCostCubes(hire));
+  const upgradeGoods = upgrades.flatMap((tier) => {
+    const next = NEXT[tier];
+    return next ? UPGRADE_COST[`${tier}>${next}`] ?? [] : [];
   });
-  const sources = useMemo(() => upgradeSources(player, upgrades), [player, upgrades]);
-  const uniqueSources = sources.filter((step, index) => sources.findIndex((item) => item.tier === step.tier && item.from === step.from) === index);
+  const upgradeCubes = upgrades.flatMap((tier) => {
+    const next = NEXT[tier];
+    return next ? cubeCostList(UPGRADE_CUBE_COST[`${tier}>${next}`]) : [];
+  });
   const effectObjectives = objectives.filter((id) => OBJECTIVE_BY_ID[id]?.effect && OBJECTIVE_BY_ID[id]?.kind.type !== "exploreAsTrade");
 
   useEffect(() => {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      if (swapConfirm) {
+        setSwapConfirm(false);
+        return;
+      }
+      onClose();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, swapConfirm]);
 
   useEffect(() => {
     setHire([]);
     setUpgrades([]);
+    setSwapConfirm(false);
   }, [resetKey]);
+
+  useEffect(() => {
+    if (!open) setSwapConfirm(false);
+  }, [open]);
 
   function addHire(tier: Tier) {
     if (hire.length >= 3) return;
     setHire((current) => [...current, tier]);
   }
 
-  function addUpgrade(step: UpgradeStep) {
+  function addUpgrade(tier: Tier) {
     if (upgrades.length >= 3) return;
-    setUpgrades((current) => [...current, step]);
+    setUpgrades((current) => [...current, tier]);
   }
 
   return (
@@ -144,9 +123,29 @@ export function ActionBar({
             <p className="action-hint">За ход выполняется одно действие. Бонус карты и задания свободные. Ход закрывается кнопкой «Закончить ход».</p>
             {error && <p className="error">{error}</p>}
 
+            {swapConfirm && (
+              <section className="action-group swap-confirm" role="alertdialog" aria-labelledby="swap-confirm-title">
+                <b id="swap-confirm-title">Точно поменять карты?</b>
+                <p className="action-hint">Будет обменено карт: {selected.length}. После обмена отменить действие нельзя.</p>
+                <div className="row">
+                  <button type="button" onClick={() => setSwapConfirm(false)}>Отмена</button>
+                  <button
+                    type="button"
+                    disabled={!canMain || selected.length < 1 || selected.length > 3}
+                    onClick={() => {
+                      setSwapConfirm(false);
+                      onSwap();
+                    }}
+                  >
+                    Да, поменять
+                  </button>
+                </div>
+              </section>
+            )}
+
             <section className="action-group">
               <b>Строительство</b>
-              <p className="action-hint">Одно здание на рынке или корабли, не больше верфей ({yards}).</p>
+              <p className="action-hint">Одно здание на рынке или корабли, не больше верфей ({yards}). Во время стройки можно вернуть один построенный жетон на рынок.</p>
               {pendingShips.length > 0 && (
                 <div className="row">
                   <span className="action-hint">Кораблей в заказе: {pendingShips.length} / {yards}</span>
@@ -161,7 +160,7 @@ export function ActionBar({
               <p className="action-hint">Выбрано на руке: {selected.length}. Для розыгрыша нужна 1 карта, для обмена — до 3.</p>
               <div className="row">
                 <button type="button" disabled={!canMain || selected.length !== 1} onClick={onPlay}>Сыграть карту</button>
-                <button type="button" disabled={!canMain || selected.length < 1 || selected.length > 3} onClick={onSwap}>
+                <button type="button" disabled={!canMain || selected.length < 1 || selected.length > 3} onClick={() => setSwapConfirm(true)}>
                   Поменять карты ({selected.length}/3)
                 </button>
               </div>
@@ -186,25 +185,24 @@ export function ActionBar({
                   Купить
                 </button>
                 {hireGoods.length > 0 && <GoodIcons goods={hireGoods} />}
+                {hireCubes.map((tier, index) => <TierIcon key={`${tier}-${index}`} tier={tier} />)}
               </div>
             </section>
 
             <section className="action-group">
               <b>Улучшить рабочих {upgrades.length}/3</b>
+              <p className="action-hint">Выберите шаги улучшения. Затем расставьте рабочих для оплаты. Незанятые жители улучшатся сами; если таких нет, укажите жителей на рабочих местах.</p>
               <div className="row">
-                {uniqueSources.map((step) => {
-                  const next = NEXT[step.tier];
-                  if (!next) return null;
-                  const count = sources.filter((item) => item.tier === step.tier && item.from === step.from).length;
-                  const place = step.from === "home" ? "дом" : step.from === "exhausted-slot" ? "усталость" : "работа";
+                {TIERS.filter((tier) => NEXT[tier]).map((tier) => {
+                  const next = NEXT[tier]!;
                   return (
                     <button
-                      key={`${step.from}-${step.tier}`}
+                      key={tier}
                       type="button"
-                      disabled={!canMain || upgrades.length >= 3 || count < 1}
-                      onClick={() => addUpgrade(step)}
+                      disabled={!canMain || upgrades.length >= 3 || !canAddUpgradeStep(player, upgrades, tier, supplyCubes)}
+                      onClick={() => addUpgrade(tier)}
                     >
-                      <TierIcon tier={step.tier} /> → <TierIcon tier={next} /> · {place} ×{count}
+                      <TierIcon tier={tier} /> → <TierIcon tier={next} />
                     </button>
                   );
                 })}
@@ -213,17 +211,24 @@ export function ActionBar({
                   type="button"
                   disabled={!canMain || upgrades.length < 1}
                   onClick={() => {
-                    onAct({ type: "upgrade", steps: upgrades, pay: {} });
+                    onAct({ type: "upgrade", steps: upgrades.map((tier) => ({ tier })), pay: {} });
                   }}
                 >
                   Улучшить
                 </button>
                 {upgradeGoods.length > 0 && <GoodIcons goods={upgradeGoods} />}
+                {upgradeCubes.map((tier, index) => <TierIcon key={`${tier}-${index}`} tier={tier} />)}
               </div>
+              {upgrades.length > 0 && (
+                <p className="action-hint">
+                  Шаги: {upgrades.map((tier) => `${TIER_LABEL[tier]} → ${TIER_LABEL[NEXT[tier]!]}`).join(", ")}
+                </p>
+              )}
             </section>
 
             <section className="action-group">
               <b>Экспедиции</b>
+              <p className="action-hint">После открытия Старого или Нового Света отменить действие нельзя.</p>
               <div className="row">
                 <button type="button" disabled={!canMain || player.oldWorld.length >= 4} onClick={() => onAct({ type: "oldWorld", pay: {} })}>
                   Старый Свет · {oldCost} <TokenIcons kind="explore" count={oldCost} />
@@ -249,7 +254,7 @@ export function ActionBar({
                 <b>Задания</b>
                 <div className="row">
                   {effectObjectives.map((id) => (
-                    <button key={id} type="button" disabled={!myTurn} onClick={() => onAct({ type: "objective", objectiveId: id, cardUid: selected[0] })}>
+                    <button key={id} type="button" disabled={!myTurn || usedObjectives.includes(id)} onClick={() => onAct({ type: "objective", objectiveId: id, cardUid: selected[0] })}>
                       {OBJECTIVE_BY_ID[id]?.name ?? id}
                     </button>
                   ))}

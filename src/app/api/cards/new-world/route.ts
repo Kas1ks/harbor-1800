@@ -1,21 +1,19 @@
-import { readFile, writeFile } from "fs/promises";
-import path from "path";
-import { effectText } from "@/game/data";
+import { bundledCatalog, effectText } from "@/game/data";
 import { normalizeCardName, suggestUniqueName } from "@/game/cardTable";
 import type { CardDef } from "@/game/types";
+import { readCatalogPart, writeCatalogPart } from "@/lib/catalog";
+import { writeLocalCatalogFile } from "@/lib/catalogFiles";
 import { deckAccessResponse } from "@/lib/deckAccess";
 
-const FILE = path.join(process.cwd(), "src/game/new-world-deck.json");
-
 export async function GET(request: Request) {
-  const denied = deckAccessResponse(request);
+  const denied = await deckAccessResponse(request);
   if (denied) return denied;
-  const raw = await readFile(FILE, "utf8");
-  return Response.json(JSON.parse(raw), { headers: { "cache-control": "private, no-store" } });
+  const stored = await readCatalogPart<CardDef[]>("newWorldCards");
+  return Response.json(stored ?? bundledCatalog().newWorldCards, { headers: { "cache-control": "private, no-store" } });
 }
 
 export async function PUT(request: Request) {
-  const denied = deckAccessResponse(request);
+  const denied = await deckAccessResponse(request);
   if (denied) return denied;
   const body = await request.json();
   if (!Array.isArray(body) || body.length === 0) {
@@ -26,6 +24,7 @@ export async function PUT(request: Request) {
     id: card.id || `n${index}`,
     deck: "newWorld" as const,
     points: 5,
+    costExpedition: card.costExpedition,
     effectText: effectText(card.effect),
   }));
   const seen = new Set<string>();
@@ -38,6 +37,7 @@ export async function PUT(request: Request) {
     }
     seen.add(key);
   }
-  await writeFile(FILE, `${JSON.stringify(cards, null, 2)}\n`, "utf8");
+  await writeCatalogPart("newWorldCards", cards);
+  await writeLocalCatalogFile("src/game/new-world-deck.json", cards);
   return Response.json({ ok: true, count: cards.length });
 }

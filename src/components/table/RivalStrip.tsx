@@ -49,6 +49,7 @@ export function RivalStrip({
                 </span>
                 <span className="stat" title="Сила флота">флот {fleetStrength(player)}</span>
                 <span className="stat">рука {player.hand.length}</span>
+                {player.fireworks && <span className="stat">фейерверк</span>}
               </span>
             </button>
           );

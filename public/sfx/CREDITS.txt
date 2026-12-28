@@ -1,0 +1,43 @@
+Island opening sounds are edited from CC0 field recordings.
+
+Old World
+- Small fishing port #1, Joseph SARDIN, BigSoundBank, CC0
+  https://bigsoundbank.com/small-fishing-port-1-s2571.html
+- Gulls on the Harbor, Joseph SARDIN, BigSoundBank, CC0
+  https://bigsoundbank.com/gulls-on-the-harbor-s2573.html
+- Ocean Liner Horn #1, DenisChardonnet, BigSoundBank, CC0
+  https://bigsoundbank.com/horn-of-a-ship-1-s0261.html
+
+New World
+- Sea Waves with Tern Calls, DenisChardonnet, BigSoundBank, CC0
+  https://bigsoundbank.com/sea-waves-and-seagulls-s0267.html
+- Screaming Piha, Joseph SARDIN, BigSoundBank, CC0
+  https://bigsoundbank.com/screaming-piha-s1762.html
+
+Cards
+- Casino Audio card slide, place, shuffle, and shove, Kenney, CC0
+  https://kenney.nl/assets/casino-audio
+
+Festival
+Five short mixes, played in shuffled order, from:
+- Atmosphere: "Muchas Bandas" #2, Pierre SIBANARCO, BigSoundBank, CC0
+  https://bigsoundbank.com/atmosphere-muchas-bandas-2-s2683.html
+- Fireworks #2, Pierre SIBANARCO, BigSoundBank, CC0
+  https://bigsoundbank.com/fireworks-2-s2672.html
+- Applause about 25-50 people #3, Joseph SARDIN, BigSoundBank, CC0
+  https://bigsoundbank.com/applause-about-25-50-people-3-s0814.html
+
+Construction
+Industry workshops, saw and hammer, about 1.5 seconds:
+- Saw, Joseph SARDIN, BigSoundBank, CC0
+  https://bigsoundbank.com/saw-s0016.html
+- Nail and Hammer #1, Joseph SARDIN, BigSoundBank, CC0
+  https://bigsoundbank.com/nail-and-hammer-1-s0005.html
+Shipyards, three wooden blows, about 1.2 seconds:
+- Gavel, 3 Blows, Joseph SARDIN, BigSoundBank, CC0
+  https://bigsoundbank.com/gavel-s1590.html
+Ships, splash, about 1 second:
+- Splash, small #6, Joseph SARDIN, BigSoundBank, CC0
+  https://bigsoundbank.com/splash-small-6-s1534.html
+
+To use your own files, replace the matching WAV in this folder. Island clips are about 2 to 3 seconds. Festival clips are festival.wav and festival-2.wav through festival-5.wav. Card clips are about 1 second, except the deal shuffle. Construction clips are construct-industry.wav, construct-yard.wav, and construct-ship.wav.

@@ -14,6 +14,7 @@ export default function CardsPage() {
         { href: "/cards/new-world", label: "Колода жителей Нового Света" },
         { href: "/tiles", label: "Острова Старого и Нового Света" },
         { href: "/objectives", label: "Колода заданий" },
+        { href: "/expeditions", label: "Колода экспедиций" },
       ]}
     />
   );

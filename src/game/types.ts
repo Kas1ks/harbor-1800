@@ -23,6 +23,7 @@ export interface IndustryDef {
   id: string;
   name: string;
   cost: GoodId[];
+  costCubes?: Partial<Record<Tier, number>>;
   output: GoodId;
   worker: Tier;
   copies: number;
@@ -34,6 +35,7 @@ export interface ShipyardDef {
   name: string;
   strength: 1 | 2 | 3;
   cost: GoodId[];
+  costCubes?: Partial<Record<Tier, number>>;
   copies: number;
 }
 
@@ -43,6 +45,7 @@ export interface ShipDef {
   kind: "trade" | "explore";
   strength: 1 | 2 | 3;
   cost: GoodId[];
+  costCubes?: Partial<Record<Tier, number>>;
   copies: number;
 }
 
@@ -79,6 +82,13 @@ export interface ExpeditionDef {
   artifactTier: Tier;
   animalPoints: number;
   artifactPoints: number;
+}
+
+export type ExpeditionHalf = "animal" | "artifact";
+
+export interface ExpeditionPick {
+  index: number;
+  half: ExpeditionHalf;
 }
 
 export type ObjectiveKind =
@@ -151,7 +161,7 @@ export interface PlayedCard {
   activated: boolean;
   tradeTokens: number;
   exploreTokens: number;
-  sameTurnOnly: boolean;
+  goods?: GoodId[];
 }
 
 export interface PlayerState {
@@ -184,8 +194,24 @@ export interface Supply {
   cubes: Record<Tier, number>;
 }
 
+export interface TradeSale {
+  id: number;
+  buyerSeat: number;
+  sellerSeat: number;
+  good: GoodId;
+  gold: number;
+}
+
+export interface ChatMessage {
+  id: number;
+  seat: number;
+  name: string;
+  text: string;
+  at: number;
+}
+
 export interface GameState {
-  phase: "lobby" | "playing" | "finished";
+  phase: "lobby" | "playing" | "scoring" | "finished";
   seed: number;
   seq: number;
   playerCount: number;
@@ -206,14 +232,28 @@ export interface GameState {
   turnHistory: GameState[];
   canUndo: boolean;
   traded: string[];
+  sales: TradeSale[];
   usedObjectives: string[];
   removedTileThisExpand: boolean;
   endTriggeredBy: number | null;
   finalRound: boolean;
   turnsLeftInRound: number;
   log: string[];
+  chat: ChatMessage[];
+  chatSeq: number;
+  turnLimitSec: number;
+  turnStartedAt: number | null;
   winnerSeats: number[];
   scores: ScoreLine[] | null;
+  expeditionPicks: (ExpeditionPick[] | null)[];
+  scoringReady: boolean[];
+}
+
+export interface ScorePart {
+  key: string;
+  label: string;
+  detail: string;
+  points: number;
 }
 
 export interface ScoreLine {
@@ -227,6 +267,10 @@ export interface ScoreLine {
   total: number;
   buildings: number;
   hand: number;
+  goldLeft?: number;
+  cardParts?: ScorePart[];
+  expeditionParts?: ScorePart[];
+  objectiveParts?: ScorePart[];
 }
 
 export type GameAction =
@@ -236,7 +280,7 @@ export type GameAction =
   | { type: "play"; cardUid: string; pay: PayChoice }
   | { type: "activate"; cardUid: string; choice?: EffectChoice }
   | { type: "hire"; tiers: Tier[]; pay: PayChoice }
-  | { type: "upgrade"; steps: { tier: Tier; from: "home" | string }[]; pay: PayChoice }
+  | { type: "upgrade"; steps: { tier: Tier; from?: "home" | string }[]; pay: PayChoice }
   | { type: "expandIndustry"; industryId: string; cellId: string; pay: PayChoice; removeUid?: string }
   | { type: "expandShipyard"; shipyardId: string; cellId: string; pay: PayChoice; removeUid?: string }
   | { type: "expandShips"; ships: { shipId: string; cellId: string }[]; pay: PayChoice; removeUid?: string }
@@ -245,18 +289,19 @@ export type GameAction =
   | { type: "expedition" }
   | { type: "objective"; objectiveId: string; cardUid?: string; pay?: PayChoice }
   | { type: "endTurn" }
+  | { type: "scoreExpeditions"; picks: ExpeditionPick[] }
   | { type: "undo" };
 
 export interface OldWorldPlace {
   industryCell?: string;
   shipCell?: string;
-  upgrade?: { tier: Tier; from: "home" | string }[];
+  upgrade?: { tier: Tier; from?: "home" | string }[];
 }
 
 export interface EffectChoice {
   newWorldGood?: GoodId;
   tuck?: string[];
-  upgrade?: { tier: Tier; from: "home" | string }[];
+  upgrade?: { tier: Tier; from?: "home" | string }[];
 }
 
 export interface PayChoice {

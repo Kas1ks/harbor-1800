@@ -1,9 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { GOOD_NAME, INDUSTRY_BY_ID, MARKET_BOARD, SHIP_BY_ID, SHIPYARD_BY_ID } from "@/game/data";
-import { GoodIcons } from "@/game/icons";
-import type { CellKind, Supply } from "@/game/types";
+import { buildCostText, cubeCostList, INDUSTRY_BY_ID, MARKET_BOARD, SHIP_BY_ID, SHIPYARD_BY_ID } from "@/game/data";
+import { GoodIcons, ShipIcon, TierIcon, YardIcon } from "@/game/icons";
+import type { CellKind, Supply, Tier } from "@/game/types";
 import { IndustryTile } from "@/components/table/IndustryTile";
 
 const LEVEL = ["", "I", "II", "III"] as const;
@@ -11,7 +11,7 @@ const LEVEL = ["", "I", "II", "III"] as const;
 export function Market({
   supply,
   selectedKind,
-  selectedEmpty,
+  selectedShipReady,
   canBuild,
   shipSlotsLeft,
   onIndustry,
@@ -20,7 +20,7 @@ export function Market({
 }: {
   supply: Supply;
   selectedKind: CellKind | null;
-  selectedEmpty: boolean;
+  selectedShipReady: boolean;
   canBuild: boolean;
   shipSlotsLeft: number;
   onIndustry: (industryId: string) => void;
@@ -30,7 +30,7 @@ export function Market({
   return (
     <div className="market">
       <h3>Рынок построек</h3>
-      <p>Строительство: одно здание сразу или несколько кораблей. Корабль ставится на свободное море, лимит — число верфей. Остаток на стопке общий для всех игроков.</p>
+      <p>Строительство: одно здание сразу или несколько кораблей. Во время стройки можно вернуть один построенный жетон на рынок. Корабль ставится на свободное море или вместо своего построенного корабля, лимит — число верфей. Остаток на стопке общий для всех игроков.</p>
       <div className="market-board-scroll">
         <div className="market-board">
           {MARKET_BOARD.flatMap((row, rowIndex) =>
@@ -40,7 +40,7 @@ export function Market({
                 const item = INDUSTRY_BY_ID[cell.id];
                 const remaining = supply.industries[item.id] ?? 0;
                 const fits = selectedKind === "land" || selectedKind === "coast";
-                const costText = item.cost.length ? item.cost.map((id) => GOOD_NAME[id] ?? id).join(", ") : "бесплатно";
+                const costText = buildCostText(item.cost, item.costCubes);
                 return (
                   <button
                     key={key}
@@ -61,8 +61,10 @@ export function Market({
                 return (
                   <MarketToken
                     key={key}
+                    kind="shipyard"
                     name={yard.name}
                     cost={yard.cost}
+                    costCubes={yard.costCubes}
                     remaining={remaining}
                     selectedKind={selectedKind}
                     canBuild={canBuild}
@@ -70,7 +72,7 @@ export function Market({
                     onClick={() => onShipyard(yard.id)}
                   >
                     <span className="market-mark">
-                      <YardMark />
+                      <YardIcon id={yard.id} />
                       <span className="market-level">{LEVEL[yard.strength]}</span>
                     </span>
                   </MarketToken>
@@ -78,12 +80,14 @@ export function Market({
               }
               const ship = SHIP_BY_ID[cell.id];
               const remaining = supply.ships[ship.id] ?? 0;
-              const fits = selectedKind === "sea" && selectedEmpty && shipSlotsLeft > 0;
+              const fits = selectedKind === "sea" && selectedShipReady && shipSlotsLeft > 0;
               return (
                 <MarketToken
                   key={key}
+                  kind="ship"
                   name={ship.name}
                   cost={ship.cost}
+                  costCubes={ship.costCubes}
                   remaining={remaining}
                   selectedKind={selectedKind}
                   canBuild={canBuild && shipSlotsLeft > 0}
@@ -91,7 +95,7 @@ export function Market({
                   onClick={() => onShip(ship.id)}
                 >
                   <span className="market-mark">
-                    <ShipMark kind={ship.kind} />
+                    <ShipIcon id={ship.id} />
                     <span className="market-level">{LEVEL[ship.strength]}</span>
                   </span>
                 </MarketToken>
@@ -105,8 +109,10 @@ export function Market({
 }
 
 function MarketToken({
+  kind,
   name,
   cost,
+  costCubes,
   remaining,
   selectedKind,
   canBuild,
@@ -114,8 +120,10 @@ function MarketToken({
   onClick,
   children,
 }: {
+  kind: "ship" | "shipyard";
   name: string;
   cost: string[];
+  costCubes?: Partial<Record<Tier, number>>;
   remaining: number;
   selectedKind: CellKind | null;
   canBuild: boolean;
@@ -123,20 +131,29 @@ function MarketToken({
   onClick: () => void;
   children: ReactNode;
 }) {
-  const costText = cost.length ? cost.map((id) => GOOD_NAME[id] ?? id).join(", ") : "бесплатно";
+  const cubes = cubeCostList(costCubes);
+  const costText = buildCostText(cost, costCubes);
+  const costCount = cost.length + cubes.length;
   return (
     <button
       type="button"
-      className={tokenClass(remaining, selectedKind, fits)}
+      className={`${tokenClass(remaining, selectedKind, fits)} ${kind}`}
       disabled={!canBuild || remaining <= 0}
       title={`${name}. ${costText}. Осталось ${remaining}`}
       aria-label={`${name}. ${costText}. Осталось ${remaining}`}
       onClick={onClick}
     >
-      {children}
-      <span className="market-cost">
-        {cost.length ? <GoodIcons goods={cost} /> : <span className="market-free">бесплатно</span>}
+      <span className={`market-cost${costCount > 3 ? " many" : ""}`}>
+        {costCount
+          ? (
+            <>
+              <GoodIcons goods={cost} />
+              {cubes.map((tier, index) => <TierIcon key={`${tier}-${index}`} tier={tier} />)}
+            </>
+          )
+          : <span className="market-free">бесплатно</span>}
       </span>
+      {children}
       <span className="remain">{remaining}</span>
     </button>
   );
@@ -149,31 +166,3 @@ function tokenClass(remaining: number, selectedKind: CellKind | null, fits: bool
   return parts.join(" ");
 }
 
-function YardMark() {
-  return (
-    <svg className="icon market-yard-icon" viewBox="0 0 32 32" role="img" aria-label="Верфь">
-      <title>Верфь</title>
-      <rect x="1" y="1" width="30" height="30" rx="7" fill="#c9b48a" stroke="#2a241c" strokeWidth="1.2" />
-      <path d="M5 22h22l-3 5H8Z" fill="#6d4a28" />
-      <rect x="8" y="18" width="16" height="4" fill="#8a5a2b" />
-      <path d="M16 7v14" stroke="#3d3026" strokeWidth="1.8" />
-      <path d="M16 8h9l-2 4h-7Z" fill="#b6843d" />
-      <rect x="11" y="20" width="4" height="2" fill="#d9cbb3" />
-    </svg>
-  );
-}
-
-function ShipMark({ kind }: { kind: "trade" | "explore" }) {
-  const trade = kind === "trade";
-  const label = trade ? "Торговый корабль" : "Исследовательский корабль";
-  return (
-    <svg className="icon market-ship-icon" viewBox="0 0 32 32" role="img" aria-label={label}>
-      <title>{label}</title>
-      <rect x="1" y="1" width="30" height="30" rx="7" fill={trade ? "#d7c4a0" : "#c5d4dc"} stroke="#2a241c" strokeWidth="1.2" />
-      <path d="M6 20h20l-3 5H9Z" fill={trade ? "#7a4a1e" : "#3d4f5a"} />
-      <path d="M16 7v13" stroke="#2a241c" strokeWidth="1.6" />
-      <path d="M16 8c7 2 8 8 0 11Z" fill={trade ? "#f4efe4" : "#e8eef2"} stroke="#6d7d86" />
-      {trade ? <rect x="11" y="18" width="10" height="3" fill="#b6843d" /> : <circle cx="22" cy="12" r="2.2" fill="#4d6d7c" />}
-    </svg>
-  );
-}

@@ -1,21 +1,19 @@
-import { readFile, writeFile } from "fs/promises";
-import path from "path";
-import { GOODS, NEW_WORLD_GOODS } from "@/game/data";
+import { bundledCatalog, GOODS, NEW_WORLD_GOODS } from "@/game/data";
 import { normalizeCardName, suggestUniqueName } from "@/game/cardTable";
 import type { NewWorldDef } from "@/game/types";
+import { readCatalogPart, writeCatalogPart } from "@/lib/catalog";
+import { writeLocalCatalogFile } from "@/lib/catalogFiles";
 import { deckAccessResponse } from "@/lib/deckAccess";
 
-const FILE = path.join(process.cwd(), "src/game/new-world-tiles.json");
-
 export async function GET(request: Request) {
-  const denied = deckAccessResponse(request);
+  const denied = await deckAccessResponse(request);
   if (denied) return denied;
-  const raw = await readFile(FILE, "utf8");
-  return Response.json(JSON.parse(raw), { headers: { "cache-control": "private, no-store" } });
+  const stored = await readCatalogPart<NewWorldDef[]>("newWorld");
+  return Response.json(stored ?? bundledCatalog().newWorld, { headers: { "cache-control": "private, no-store" } });
 }
 
 export async function PUT(request: Request) {
-  const denied = deckAccessResponse(request);
+  const denied = await deckAccessResponse(request);
   if (denied) return denied;
   const body = await request.json();
   if (!Array.isArray(body) || body.length === 0) {
@@ -46,6 +44,7 @@ export async function PUT(request: Request) {
       return Response.json({ error: `Неизвестный ресурс Нового Света у острова «${tile.name}»` }, { status: 400 });
     }
   }
-  await writeFile(FILE, `${JSON.stringify(tiles, null, 2)}\n`, "utf8");
+  await writeCatalogPart("newWorld", tiles);
+  await writeLocalCatalogFile("src/game/new-world-tiles.json", tiles);
   return Response.json({ ok: true, count: tiles.length });
 }

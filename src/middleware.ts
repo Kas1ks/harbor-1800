@@ -6,15 +6,17 @@ const PROTECTED = [
   /^\/cards(?:\/|$)/,
   /^\/tiles(?:\/|$)/,
   /^\/objectives(?:\/|$)/,
+  /^\/expeditions(?:\/|$)/,
   /^\/api\/cards(?:\/|$)/,
   /^\/api\/tiles(?:\/|$)/,
   /^\/api\/objectives(?:\/|$)/,
+  /^\/api\/expeditions(?:\/|$)/,
 ];
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (!PROTECTED.some((pattern) => pattern.test(path))) return NextResponse.next();
-  if (deckAccessAllowed(request.cookies.get(DECK_COOKIE)?.value)) return NextResponse.next();
+  if (await deckAccessAllowed(request.cookies.get(DECK_COOKIE)?.value)) return NextResponse.next();
   return new NextResponse("Not found", { status: 404 });
 }
 
@@ -26,9 +28,13 @@ export const config = {
     "/tiles/:path*",
     "/objectives",
     "/objectives/:path*",
+    "/expeditions",
+    "/expeditions/:path*",
     "/api/cards/:path*",
     "/api/tiles/:path*",
     "/api/objectives",
     "/api/objectives/:path*",
+    "/api/expeditions",
+    "/api/expeditions/:path*",
   ],
 };

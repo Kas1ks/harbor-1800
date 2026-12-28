@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { GOOD_NAME } from "@/game/data";
-import { GoodIcon, TIER_TILE } from "@/game/icons";
+import { buildCostText, cubeCostList } from "@/game/data";
+import { GoodIcon, TIER_TILE, TierIcon } from "@/game/icons";
 import { TIER_LABEL, type IndustryDef, type Tier } from "@/game/types";
 
 function tileStyle(worker: Tier): CSSProperties {
@@ -10,41 +10,13 @@ function tileStyle(worker: Tier): CSSProperties {
 function WorkerMark({ tier, filled = false }: { tier: Tier; filled?: boolean }) {
   const label = TIER_LABEL[tier];
   return (
-    <svg className={`worker-mark${filled ? " filled" : ""}`} viewBox="0 0 32 36" role="img" aria-label={label}>
-      <title>{label}</title>
-      <path d="M16 2.2 29.2 12.4 24.6 33.4H7.4L2.8 12.4Z" fill="currentColor" stroke="#f7f1e4" strokeWidth="1.4" />
-      {tier === "farmer" && (
-        <>
-          <path d="M16 10v16" stroke="#f7f1e4" strokeWidth="1.8" />
-          <path d="M11 12h10M12 16h8" stroke="#f7f1e4" strokeWidth="1.6" />
-        </>
-      )}
-      {tier === "worker" && (
-        <>
-          <path d="M11 24 20 12" stroke="#f7f1e4" strokeWidth="2" />
-          <path d="M17 10h7l-1.5 5H16Z" fill="#f7f1e4" />
-        </>
-      )}
-      {tier === "artisan" && (
-        <>
-          <path d="M16 9v16" stroke="#f7f1e4" strokeWidth="1.6" />
-          <path d="M16 12 10 26M16 12l6 14" stroke="#f7f1e4" strokeWidth="1.7" fill="none" />
-          <circle cx="16" cy="11" r="1.6" fill="#f7f1e4" />
-        </>
-      )}
-      {tier === "engineer" && (
-        <>
-          <circle cx="16" cy="14" r="4.2" fill="none" stroke="#f7f1e4" strokeWidth="1.7" />
-          <path d="M16 18v9M13 24h6" stroke="#f7f1e4" strokeWidth="1.7" />
-        </>
-      )}
-      {tier === "investor" && (
-        <>
-          <ellipse cx="16" cy="14" rx="6" ry="2.2" fill="#f7f1e4" />
-          <path d="M12 14v7h8v-7" fill="#f7f1e4" />
-        </>
-      )}
-    </svg>
+    <img
+      className={`worker-mark${filled ? " filled" : ""}`}
+      src={`/icons/citizen/${tier}.png`}
+      alt={label}
+      title={label}
+      draggable={false}
+    />
   );
 }
 
@@ -73,14 +45,24 @@ export function IndustryTile({
   side,
   workplaces,
   remaining,
+  onWorkplace,
+  workplaceClass,
+  workplaceTitle,
+  workplaceInteractive,
 }: {
   industry: IndustryDef;
   side: "blueprint" | "production";
   workplaces?: { need: Tier; cube: Tier | null }[];
   remaining?: number;
+  onWorkplace?: (index: number) => void;
+  workplaceClass?: (index: number) => string;
+  workplaceTitle?: (index: number) => string;
+  workplaceInteractive?: (index: number) => boolean;
 }) {
   const worker = industry.worker;
-  const costText = industry.cost.length ? industry.cost.map((id) => GOOD_NAME[id] ?? id).join(", ") : "бесплатно";
+  const cubes = cubeCostList(industry.costCubes);
+  const costText = buildCostText(industry.cost, industry.costCubes);
+  const costCount = industry.cost.length + cubes.length;
   const label = side === "blueprint"
     ? `${industry.name}. ${costText}. ${TIER_LABEL[worker]}`
     : `${industry.name}. ${TIER_LABEL[worker]}`;
@@ -88,9 +70,14 @@ export function IndustryTile({
   if (side === "blueprint") {
     return (
       <span className={`industry-tile blueprint tier-${worker}`} style={tileStyle(worker)} title={label}>
-        <span className="industry-cost">
-          {industry.cost.length
-            ? industry.cost.map((id, index) => <GoodIcon key={`${id}-${index}`} id={id} />)
+        <span className={`industry-cost${costCount > 2 ? " dense" : ""}`}>
+          {costCount
+            ? (
+              <>
+                {industry.cost.map((id, index) => <GoodIcon key={`${id}-${index}`} id={id} />)}
+                {cubes.map((tier, index) => <TierIcon key={`${tier}-${index}`} tier={tier} />)}
+              </>
+            )
             : <span className="industry-free">бесплатно</span>}
         </span>
         <span className="industry-output">
@@ -104,16 +91,32 @@ export function IndustryTile({
 
   const places = workplaces?.length ? workplaces : [{ need: worker, cube: null }, { need: worker, cube: null }];
   return (
-    <span className={`industry-tile production tier-${worker}`} style={tileStyle(worker)} title={label}>
+    <div className={`industry-tile production tier-${worker}`} style={tileStyle(worker)} title={label}>
       <span className="industry-output-badge">
         <GoodIcon id={industry.output} />
       </span>
       <BuildingSketch worker={worker} />
-      <span className="industry-workplaces">
-        {places.map((place, index) => (
-          <WorkerMark key={index} tier={place.cube ?? place.need} filled={!!place.cube} />
-        ))}
-      </span>
-    </span>
+      <div className="industry-workplaces">
+        {places.map((place, index) => {
+          const mark = <WorkerMark key={index} tier={place.cube ?? place.need} filled={!!place.cube} />;
+          if (!onWorkplace || workplaceInteractive?.(index) === false) return mark;
+          return (
+            <button
+              key={index}
+              type="button"
+              className={`industry-workplace${workplaceClass?.(index) ? ` ${workplaceClass(index)}` : ""}`}
+              title={workplaceTitle?.(index)}
+              aria-label={workplaceTitle?.(index) ?? TIER_LABEL[place.cube ?? place.need]}
+              onClick={(event) => {
+                event.stopPropagation();
+                onWorkplace(index);
+              }}
+            >
+              {mark}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

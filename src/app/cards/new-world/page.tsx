@@ -14,6 +14,7 @@ export default function NewWorldCardsPage() {
         { href: "/cards/advanced", label: "Колода красных, фиолетовых и бирюзовых" },
         { href: "/tiles", label: "Острова Старого и Нового Света" },
         { href: "/objectives", label: "Колода заданий" },
+        { href: "/expeditions", label: "Колода экспедиций" },
       ]}
     />
   );

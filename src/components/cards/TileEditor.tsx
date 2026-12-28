@@ -102,6 +102,7 @@ export function TileEditor() {
           <span> · <Link href="/cards/advanced">Колода красных, фиолетовых и бирюзовых</Link></span>
           <span> · <Link href="/cards/new-world">Колода жителей Нового Света</Link></span>
           <span> · <Link href="/objectives">Колода заданий</Link></span>
+          <span> · <Link href="/expeditions">Колода экспедиций</Link></span>
         </p>
         <h1>Острова Старого и Нового Света</h1>
         <p>

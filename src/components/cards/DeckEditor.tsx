@@ -66,7 +66,7 @@ export function DeckEditor({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Не удалось сохранить");
-      setOk(`Сохранено карт: ${data.count}. Новая партия возьмёт эту колоду.`);
+      setOk(`Сохранено карт: ${data.count}. Новая партия возьмёт эту колоду с сервера.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось сохранить");
     }
@@ -103,6 +103,7 @@ export function DeckEditor({
                 <th>Жители</th>
                 <th>Торг.</th>
                 <th>Иссл.</th>
+                <th>Эксп.</th>
                 <th>Бонус</th>
                 <th>Детали бонуса</th>
               </tr>
@@ -134,6 +135,7 @@ export function DeckEditor({
                   <td><input value={row.cubes} onChange={(e) => update(index, { cubes: e.target.value })} /></td>
                   <td><input value={row.trade} onChange={(e) => update(index, { trade: e.target.value })} /></td>
                   <td><input value={row.explore} onChange={(e) => update(index, { explore: e.target.value })} /></td>
+                  <td><input value={row.expedition} onChange={(e) => update(index, { expedition: e.target.value })} /></td>
                   <td>
                     <select
                       value={row.effectType}

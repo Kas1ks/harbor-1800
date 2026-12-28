@@ -9,6 +9,7 @@ export interface CardTableRow {
   cubes: string;
   trade: string;
   explore: string;
+  expedition: string;
   points: string;
   effectType: BonusKind;
   effectDetail: string;
@@ -111,6 +112,7 @@ export function cardToRow(card: CardDef, deck: TableDeck = tableDeckOf(card)): C
       .join(", "),
     trade: card.costTrade ? String(card.costTrade) : "",
     explore: card.costExplore ? String(card.costExplore) : "",
+    expedition: card.costExpedition ? String(card.costExpedition) : "",
     points: String(card.points),
     effectType: bonusKind(card.effect),
     effectDetail: effectDetail(card.effect, deck),
@@ -128,6 +130,7 @@ export function rowToCard(row: CardTableRow, index: number, deck: TableDeck = "b
     costCubes: parseCubes(row.cubes),
     costTrade: parseOptionalCount(row.trade),
     costExplore: parseOptionalCount(row.explore),
+    costExpedition: parseOptionalCount(row.expedition),
     effect,
     effectText: effectText(effect),
   };

@@ -1,14 +1,16 @@
+import Link from "next/link";
 import { IndustryTile } from "@/components/table/IndustryTile";
 import { GOODS, INDUSTRIES, PRINTED } from "@/game/data";
-import { GoodIcons, IconLegend, TierIcon, TokenIcons } from "@/game/icons";
+import { ExtraActionIcon, GoodIcons, HandCardIcon, IconLegend, TierIcon, TokenIcons } from "@/game/icons";
 import { TIER_LABEL } from "@/game/types";
 
 export default function IconsPage() {
   return (
     <main className="wrap">
       <section className="panel">
+        <Link className="icons-home" href="/">На главную</Link>
         <h1>Иконки</h1>
-        <p>Товары, жители и жетоны на картах и в стоимости построек.</p>
+        <p>Товары, жители, жетоны, золото, дополнительное действие и сброс карты.</p>
         <IconLegend goods={GOODS} />
         <h2>Пример стоимости</h2>
         <div className="icons">
@@ -17,6 +19,9 @@ export default function IconsPage() {
           <TokenIcons kind="trade" count={1} />
           <TokenIcons kind="explore" count={1} />
           <TokenIcons kind="expedition" count={1} />
+          <TokenIcons kind="gold" count={1} />
+          <ExtraActionIcon />
+          <HandCardIcon />
         </div>
         <div className="tile-catalog">
           <h2>Плашки производств</h2>

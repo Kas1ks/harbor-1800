@@ -1,18 +1,16 @@
-import { readFile, writeFile } from "fs/promises";
-import path from "path";
-import { oldWorldBonusText } from "@/game/data";
+import { bundledCatalog, oldWorldBonusText } from "@/game/data";
 import { normalizeCardName, suggestUniqueName } from "@/game/cardTable";
 import { isAllowedOldWorldBonus, oldWorldBonusId } from "@/game/tileTable";
 import type { OldWorldDef } from "@/game/types";
+import { readCatalogPart, writeCatalogPart } from "@/lib/catalog";
+import { writeLocalCatalogFile } from "@/lib/catalogFiles";
 import { deckAccessResponse } from "@/lib/deckAccess";
 
-const FILE = path.join(process.cwd(), "src/game/old-world-tiles.json");
-
 export async function GET(request: Request) {
-  const denied = deckAccessResponse(request);
+  const denied = await deckAccessResponse(request);
   if (denied) return denied;
-  const raw = await readFile(FILE, "utf8");
-  const tiles = (JSON.parse(raw) as Omit<OldWorldDef, "bonusText">[]).map((tile) => ({
+  const stored = await readCatalogPart<Omit<OldWorldDef, "bonusText">[]>("oldWorld");
+  const tiles = (stored ?? bundledCatalog().oldWorld).map((tile) => ({
     ...tile,
     bonusText: oldWorldBonusText(tile.bonus),
   }));
@@ -20,7 +18,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const denied = deckAccessResponse(request);
+  const denied = await deckAccessResponse(request);
   if (denied) return denied;
   const body = await request.json();
   if (!Array.isArray(body) || body.length === 0) {
@@ -49,6 +47,7 @@ export async function PUT(request: Request) {
   if (new Set(bonusIds).size !== bonusIds.length) {
     return Response.json({ error: "Каждый бонус Старого Света может быть только на одном острове" }, { status: 400 });
   }
-  await writeFile(FILE, `${JSON.stringify(tiles, null, 2)}\n`, "utf8");
+  await writeCatalogPart("oldWorld", tiles);
+  await writeLocalCatalogFile("src/game/old-world-tiles.json", tiles);
   return Response.json({ ok: true, count: tiles.length });
 }

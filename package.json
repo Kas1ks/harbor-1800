@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "node scripts/migrate.mjs && next start --hostname 0.0.0.0",
     "lint": "eslint",
-    "test": "tsx src/game/engine.test.ts"
+    "test": "tsx src/game/engine.test.ts && tsx src/game/bot.test.ts && tsx src/game/rules.test.ts && tsx src/game/bot.sim.test.ts && tsx src/lib/rooms.test.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

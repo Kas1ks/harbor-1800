@@ -1,30 +1,37 @@
 "use client";
 
+import { FestivalFx } from "@/components/table/festivalFx";
 import { IslandBoard } from "@/components/table/IslandBoard";
-import { ResidentCard } from "@/components/table/ResidentCard";
+import { PlayerSide } from "@/components/table/PlayerSide";
 import { fleetStrength } from "@/components/table/RivalStrip";
-import { CARD_BY_ID, NEW_WORLD_BY_ID, OLD_WORLD_BY_ID } from "@/game/data";
-import { GoodIcons, TierIcon, TokenIcon } from "@/game/icons";
-import type { PlayerState } from "@/game/types";
-import { TIERS } from "@/game/types";
+import { hiddenHandDeck } from "@/game/data";
+import type { DeckId, PlayerState } from "@/game/types";
 
-function shipTokenCount(player: PlayerState, kind: "trade" | "explore") {
-  return player.tiles
-    .filter((tile) => tile.kind === "ship" && tile.shipKind === kind)
-    .reduce((sum, tile) => sum + (tile.tokens ?? 0), 0);
-}
+const DECK_BACK_LABEL: Record<DeckId, string> = {
+  basic: "Базовая карта",
+  advanced: "Продвинутая карта",
+  newWorld: "Карта Нового Света",
+};
+
+const DECK_BACK_SRC: Record<DeckId, string> = {
+  basic: "/card-backs/basic.webp",
+  advanced: "/card-backs/advanced.webp",
+  newWorld: "/card-backs/new-world.webp",
+};
 
 export function RivalView({
   player,
   theirTurn,
   onClose,
+  festivalTitle,
 }: {
   player: PlayerState;
   theirTurn: boolean;
   onClose: () => void;
+  festivalTitle?: string;
 }) {
   return (
-    <div className="rival-view" role="dialog" aria-modal="true" aria-label={`Остров ${player.name}`}>
+    <div className={`rival-view${festivalTitle ? " festival-cheer" : ""}`} role="dialog" aria-modal="true" aria-label={`Остров ${player.name}`}>
       <div className="rival-view-head">
         <div>
           <h2>Остров: {player.name}</h2>
@@ -33,65 +40,28 @@ export function RivalView({
         <button type="button" className="rival-back" onClick={onClose}>Вернуться к своему столу</button>
       </div>
       <div className="rival-view-body">
-        <div className="rival-view-island">
+        <div className="rival-view-island panel">
+          {festivalTitle && <FestivalFx title={festivalTitle} />}
           <IslandBoard player={player} readOnly />
         </div>
-        <div className="rival-view-side">
-          <div className="player-stock">
-            <span className="stat"><TokenIcon kind="gold" /> {player.gold}</span>
-            <span className="stat"><TokenIcon kind="trade" /> {shipTokenCount(player, "trade")}</span>
-            <span className="stat"><TokenIcon kind="explore" /> {shipTokenCount(player, "explore")}</span>
-            <span className="stat">флот {fleetStrength(player)}</span>
-            {TIERS.map((tier) => (
-              <span className="stat" key={tier}>
-                <TierIcon tier={tier} /> {player.home[tier]} / {player.exhausted[tier]}
-              </span>
-            ))}
-            <span className="stat">Экспедиции: {player.expeditions.length}</span>
-          </div>
-          <div className="world-plaques">
-            <div>
-              <h3>Старый Свет</h3>
-              <div className="plaque-row">
-                {player.oldWorld.length === 0 ? <span className="muted-ink">нет</span> : player.oldWorld.map((id) => (
-                  <span className="world-plaque" key={id}>
-                    <b>{OLD_WORLD_BY_ID[id]?.name}</b>
-                    <span>{OLD_WORLD_BY_ID[id]?.bonusText}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div>
-              <h3>Новый Свет</h3>
-              <div className="plaque-row">
-                {player.newWorld.length === 0 ? <span className="muted-ink">нет</span> : player.newWorld.map((id) => (
-                  <span className="world-plaque" key={id}>
-                    <b>{NEW_WORLD_BY_ID[id]?.name}</b>
-                    <GoodIcons goods={NEW_WORLD_BY_ID[id]?.goods ?? []} />
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-          <h3>Сыгранные карты</h3>
-          <div className="cards">
-            {player.played.length === 0 ? <span className="muted-ink">нет</span> : player.played.map((card) => {
-              const def = CARD_BY_ID[card.defId];
-              if (!def) return <div className="card" key={card.uid}>Бонус</div>;
+        <div className="rival-view-side panel">
+          <p className="rival-fleet">флот {fleetStrength(player)}</p>
+          <PlayerSide player={player} placedTokensOnly={false} />
+          <h3>Рука</h3>
+          <div className="rival-hand-backs" aria-label={`Скрытая рука: ${player.hand.length}`}>
+            {player.hand.length === 0 ? <span className="muted-ink">пусто</span> : player.hand.map((id, index) => {
+              const deck = hiddenHandDeck(id) ?? "basic";
+              const label = `${DECK_BACK_LABEL[deck]}, лицо скрыто`;
               return (
-                <ResidentCard
-                  key={card.uid}
-                  card={def}
-                  footer={<div className="resident-card-state">{card.activated ? "бонус получен" : "бонус не получен"}</div>}
+                <span
+                  className="card-back"
+                  key={`${id}-${index}`}
+                  title={label}
+                  aria-label={label}
+                  style={{ backgroundImage: `url("${DECK_BACK_SRC[deck]}")` }}
                 />
               );
             })}
-          </div>
-          <h3>Рука</h3>
-          <div className="rival-hand-backs" aria-label={`Скрытая рука: ${player.hand.length}`}>
-            {player.hand.length === 0 ? <span className="muted-ink">пусто</span> : player.hand.map((_, index) => (
-              <span className="card-back" key={index} />
-            ))}
             <span className="muted-ink">{player.hand.length}</span>
           </div>
         </div>

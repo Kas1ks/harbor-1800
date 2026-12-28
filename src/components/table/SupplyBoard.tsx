@@ -119,8 +119,8 @@ function TokenPile({ kind, count, full }: { kind: "gold" | "trade" | "explore"; 
 function CardDeck({ id, label, count, full }: { id: string; label: string; count: number; full: number }) {
   const layers = shownLayers(count, full, 5);
   return (
-    <div className={`supply-stack deck-stack${count <= 0 ? " empty" : ""}`} title={`${label}: ${count}`}>
-      <div className="deck-pile" style={{ height: 34 + Math.max(0, layers - 1) * 3 }} aria-hidden="true">
+    <div className={`supply-stack deck-stack${count <= 0 ? " empty" : ""}`} data-supply-deck={id} title={`${label}: ${count}`}>
+      <div className="deck-pile" style={{ height: 38 + Math.max(0, layers - 1) * 3 }} aria-hidden="true">
         {layers === 0 ? <span className={`deck-card deck-${id} ghost`} /> : null}
         {Array.from({ length: layers }, (_, index) => (
           <span key={index} className={`deck-card deck-${id}`} style={lift(index)} />

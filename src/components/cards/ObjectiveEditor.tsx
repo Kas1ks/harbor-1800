@@ -64,6 +64,7 @@ export function ObjectiveEditor() {
           <span> · <Link href="/cards/advanced">Колода красных, фиолетовых и бирюзовых</Link></span>
           <span> · <Link href="/cards/new-world">Колода жителей Нового Света</Link></span>
           <span> · <Link href="/tiles">Острова Старого и Нового Света</Link></span>
+          <span> · <Link href="/expeditions">Колода экспедиций</Link></span>
         </p>
         <h1>Колода заданий</h1>
         <p>

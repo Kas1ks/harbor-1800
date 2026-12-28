@@ -1,45 +1,191 @@
 import { randomBytes } from "node:crypto";
-import { applyAction, createLobby, ensureHomeIsland, fillSeat, startGame, viewFor } from "@/game/engine";
+import { addChat, applyAction, applyTimeout, createLobby, ensureHomeIsland, ensureSocial, fillSeat, setTurnLimit, startGame, turnExpired, viewFor } from "@/game/engine";
 import { runBots } from "@/game/bot";
 import type { GameAction, GameState } from "@/game/types";
-import { sql } from "./db";
+import { sql, withSqlTx, type SqlQuery } from "./db";
+import { HttpError } from "./httpError";
+import { newSeatKey } from "./seatAuth";
+
+const HISTORY_LIMIT = 80;
+const ROOM_TTL_DAYS = 7;
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const CODE_LENGTH = 8;
+const CREATE_WINDOW_MS = 10 * 60 * 1000;
+const CREATE_LIMIT = 10;
+
+const createHits = globalThis as unknown as { harborCreateHits?: Map<string, number[]> };
+const chatHits = globalThis as unknown as { harborChatHits?: Map<string, number[]> };
+const CHAT_WINDOW_MS = 30_000;
+const CHAT_LIMIT = 12;
+const CHAT_GAP_MS = 700;
 
 function code(): string {
-  return randomBytes(3).toString("hex").toUpperCase();
+  const bytes = randomBytes(CODE_LENGTH);
+  let out = "";
+  for (const byte of bytes) out += CODE_ALPHABET[byte % CODE_ALPHABET.length];
+  return out;
 }
 
-export async function createRoom(playerCount: number, hostName: string, viewerSub: string, seatKey: string) {
-  const state = createLobby(playerCount, hostName);
-  let room = code();
-  for (let i = 0; i < 5; i++) {
-    const exists = await sql("select code from rooms where code = $1", [room]);
-    if (exists.length === 0) break;
-    room = code();
+export function allowCreate(ip: string): boolean {
+  const key = ip.trim() || "unknown";
+  const now = Date.now();
+  createHits.harborCreateHits ??= new Map();
+  const recent = (createHits.harborCreateHits.get(key) ?? []).filter((stamp) => now - stamp < CREATE_WINDOW_MS);
+  if (recent.length >= CREATE_LIMIT) {
+    createHits.harborCreateHits.set(key, recent);
+    return false;
   }
-  await sql("insert into rooms (code, version, state) values ($1, 1, $2::jsonb)", [room, JSON.stringify(state)]);
-  await sql(
-    "insert into room_seats (code, viewer_sub, seat_key, seat, display_name) values ($1, $2, $3, 0, $4)",
-    [room, viewerSub, seatKey, hostName],
+  recent.push(now);
+  createHits.harborCreateHits.set(key, recent);
+  return true;
+}
+
+export async function purgeStaleRooms(query: SqlQuery = sql) {
+  const stale = `select code from rooms where updated_at < now() - ($1::int * interval '1 day')`;
+  await ensureHistory(query);
+  await query(`delete from room_history where code in (${stale})`, [ROOM_TTL_DAYS]);
+  await query(`delete from room_seats where code in (${stale})`, [ROOM_TTL_DAYS]);
+  await query(`delete from rooms where updated_at < now() - ($1::int * interval '1 day')`, [ROOM_TTL_DAYS]);
+}
+
+function randomSeed() {
+  return randomBytes(4).readUInt32BE(0);
+}
+
+function parseState(raw: GameState | string): GameState {
+  return typeof raw === "string" ? JSON.parse(raw) : raw;
+}
+
+function noteUndo(state: GameState) {
+  if (!Array.isArray(state.log)) state.log = [];
+  state.log.push("Создатель откатил действие");
+  if (state.log.length > 80) state.log.shift();
+}
+
+function allowChat(room: string, seat: number): boolean {
+  const key = `${room}:${seat}`;
+  const now = Date.now();
+  chatHits.harborChatHits ??= new Map();
+  const recent = (chatHits.harborChatHits.get(key) ?? []).filter((stamp) => now - stamp < CHAT_WINDOW_MS);
+  if (recent.length >= CHAT_LIMIT || (recent.length > 0 && now - recent[recent.length - 1] < CHAT_GAP_MS)) {
+    chatHits.harborChatHits.set(key, recent);
+    return false;
+  }
+  recent.push(now);
+  chatHits.harborChatHits.set(key, recent);
+  return true;
+}
+
+function keepRoomSocial(previous: GameState, live: GameState) {
+  ensureSocial(previous);
+  ensureSocial(live);
+  previous.chat = live.chat;
+  previous.chatSeq = live.chatSeq;
+  previous.turnLimitSec = live.turnLimitSec;
+  previous.turnStartedAt = live.phase === "playing" ? Date.now() : null;
+}
+
+function isUniqueViolation(error: unknown) {
+  return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505";
+}
+
+const historyCache = globalThis as unknown as { harborHistoryReady?: boolean };
+
+async function ensureHistory(query: SqlQuery = sql) {
+  if (historyCache.harborHistoryReady) return;
+  await query(`create table if not exists room_history (
+    code text not null references rooms(code),
+    seq integer not null,
+    state jsonb not null,
+    primary key (code, seq)
+  )`);
+  historyCache.harborHistoryReady = true;
+}
+
+async function remember(room: string, state: GameState, query: SqlQuery = sql): Promise<number> {
+  await ensureHistory(query);
+  const rows = await query<{ seq: number }>(
+    "select coalesce(max(seq), 0) as seq from room_history where code = $1",
+    [room],
   );
-  return { code: room, seat: 0, seatKey };
+  const seq = Number(rows[0]?.seq ?? 0) + 1;
+  await query(
+    "insert into room_history (code, seq, state) values ($1, $2, $3::jsonb)",
+    [room, seq, JSON.stringify(state)],
+  );
+  await query("delete from room_history where code = $1 and seq <= $2", [room, seq - HISTORY_LIMIT]);
+  return seq;
 }
 
-async function load(room: string, attempt = 0): Promise<{ version: number; state: GameState }> {
-  const rows = await sql<{ version: number; state: GameState }>("select version, state from rooms where code = $1", [room]);
-  if (!rows[0]) throw new Error("Комната не найдена");
-  const state = typeof rows[0].state === "string" ? JSON.parse(rows[0].state) : rows[0].state;
-  if (!ensureHomeIsland(state)) return { version: rows[0].version, state };
-  try {
-    await save(room, rows[0].version, state);
-    return { version: rows[0].version + 1, state };
-  } catch {
-    if (attempt >= 2) return { version: rows[0].version, state };
-    return load(room, attempt + 1);
+async function forget(room: string, seq: number, query: SqlQuery = sql) {
+  await query("delete from room_history where code = $1 and seq = $2", [room, seq]);
+}
+
+async function commit(room: string, version: number, previous: GameState, next: GameState) {
+  await withSqlTx(async (query) => {
+    const seq = await remember(room, previous, query);
+    try {
+      await save(room, version, next, query);
+    } catch (error) {
+      await forget(room, seq, query);
+      throw error;
+    }
+  });
+}
+
+async function historyDepth(room: string): Promise<number> {
+  await ensureHistory();
+  const rows = await sql<{ seq: number }>(
+    "select seq from room_history where code = $1 limit 1",
+    [room],
+  );
+  return rows.length;
+}
+
+export async function createRoom(playerCount: number, hostName: string, viewerSub: string, turnLimitSec?: number) {
+  await purgeStaleRooms();
+  const state = createLobby(playerCount, hostName, randomSeed(), turnLimitSec);
+  const seatKey = newSeatKey();
+  for (let i = 0; i < 8; i++) {
+    const room = code();
+    try {
+      await withSqlTx(async (query) => {
+        await query("insert into rooms (code, version, state) values ($1, 1, $2::jsonb)", [room, JSON.stringify(state)]);
+        await query(
+          "insert into room_seats (code, viewer_sub, seat_key, seat, display_name) values ($1, $2, $3, 0, $4)",
+          [room, viewerSub || seatKey, seatKey, hostName],
+        );
+      });
+      return { code: room, seat: 0, seatKey };
+    } catch (error) {
+      if (isUniqueViolation(error)) continue;
+      throw error;
+    }
   }
+  throw new HttpError("Не удалось создать комнату", 503);
 }
 
-async function save(room: string, version: number, state: GameState) {
-  const rows = await sql<{ version: number }>(
+async function load(room: string, query: SqlQuery = sql, lock = false): Promise<{ version: number; state: GameState }> {
+  const rows = await query<{ version: number; state: GameState }>(
+    lock
+      ? "select version, state from rooms where code = $1 for update"
+      : "select version, state from rooms where code = $1",
+    [room],
+  );
+  if (!rows[0]) throw new HttpError("Комната не найдена", 404);
+  const state = parseState(rows[0].state);
+  ensureHomeIsland(state);
+  ensureSocial(state);
+  return { version: rows[0].version, state };
+}
+
+export async function roomVersion(room: string): Promise<number | null> {
+  const rows = await sql<{ version: number }>("select version from rooms where code = $1", [room]);
+  return rows[0]?.version ?? null;
+}
+
+async function save(room: string, version: number, state: GameState, query: SqlQuery = sql) {
+  const rows = await query<{ version: number }>(
     "update rooms set state = $1::jsonb, version = version + 1, updated_at = now() where code = $2 and version = $3 returning version",
     [JSON.stringify(state), room, version],
   );
@@ -47,41 +193,131 @@ async function save(room: string, version: number, state: GameState) {
 }
 
 export async function seatFor(room: string, seatKey: string): Promise<number | null> {
+  if (!seatKey) return null;
   const rows = await sql<{ seat: number }>("select seat from room_seats where code = $1 and seat_key = $2", [room, seatKey]);
   return rows[0]?.seat ?? null;
 }
 
-export async function joinRoom(room: string, name: string, viewerSub: string, seatKey: string) {
-  const existing = await seatFor(room, seatKey);
-  if (existing !== null) return { seat: existing };
-  const loaded = await load(room);
-  const open = loaded.state.seats.find((seat) => !seat.filled);
-  if (!open) throw new Error("Свободных мест нет");
-  fillSeat(loaded.state, open.seat, name, false);
-  await save(room, loaded.version, loaded.state);
-  await sql(
-    "insert into room_seats (code, viewer_sub, seat_key, seat, display_name) values ($1, $2, $3, $4, $5)",
-    [room, viewerSub, seatKey, open.seat, name],
-  );
-  return { seat: open.seat };
+export async function joinRoom(room: string, name: string, viewerSub: string, presentedKey: string) {
+  if (presentedKey) {
+    const existing = await seatFor(room, presentedKey);
+    if (existing !== null) return { seat: existing, seatKey: presentedKey };
+  }
+  const seatKey = newSeatKey();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await withSqlTx(async (query) => {
+        const loaded = await load(room, query, true);
+        const open = loaded.state.seats.find((seat) => !seat.filled);
+        if (!open) throw new Error("Свободных мест нет");
+        fillSeat(loaded.state, open.seat, name, false);
+        await save(room, loaded.version, loaded.state, query);
+        await query(
+          "insert into room_seats (code, viewer_sub, seat_key, seat, display_name) values ($1, $2, $3, $4, $5)",
+          [room, viewerSub || seatKey, seatKey, open.seat, name],
+        );
+        return { seat: open.seat, seatKey };
+      });
+    } catch (error) {
+      if (attempt < 2 && (isUniqueViolation(error) || (error instanceof Error && error.message.includes("обновилась")))) continue;
+      throw error;
+    }
+  }
+  throw new Error("Не удалось занять место");
 }
 
 export async function startRoom(room: string, seat: number) {
   const loaded = await load(room);
   if (seat !== loaded.state.hostSeat) throw new Error("Начать может только создатель");
+  const previous = structuredClone(loaded.state);
   startGame(loaded.state);
   const next = runBots(loaded.state);
-  await save(room, loaded.version, next);
+  await commit(room, loaded.version, previous, next);
+}
+
+export async function expireTurnIfNeeded(room: string) {
+  const peek = await load(room);
+  if (!turnExpired(peek.state)) return false;
+  let expired = false;
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    if (!turnExpired(loaded.state)) return;
+    const previous = structuredClone(loaded.state);
+    const next = runBots(applyTimeout(loaded.state));
+    const seq = await remember(room, previous, query);
+    try {
+      await save(room, loaded.version, next, query);
+      expired = true;
+    } catch (error) {
+      await forget(room, seq, query);
+      throw error;
+    }
+  });
+  return expired;
 }
 
 export async function actRoom(room: string, seat: number, action: GameAction) {
+  await expireTurnIfNeeded(room);
   const loaded = await load(room);
+  const previous = structuredClone(loaded.state);
   const played = applyAction(loaded.state, seat, action);
   const next = runBots(played);
-  await save(room, loaded.version, next);
+  await commit(room, loaded.version, previous, next);
 }
 
-export async function readRoom(room: string, seat: number | null) {
+export async function undoRoom(room: string, seat: number) {
+  await ensureHistory();
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    if (seat !== loaded.state.hostSeat) throw new Error("Откатить может только создатель");
+    const rows = await query<{ seq: number; state: GameState | string }>(
+      "select seq, state from room_history where code = $1 order by seq desc limit 1 for update",
+      [room],
+    );
+    if (!rows[0]) throw new Error("Нечего откатывать");
+    const previous = parseState(rows[0].state);
+    keepRoomSocial(previous, loaded.state);
+    noteUndo(previous);
+    await save(room, loaded.version, previous, query);
+    await query("delete from room_history where code = $1 and seq = $2", [room, rows[0].seq]);
+  });
+}
+
+export async function chatRoom(room: string, seat: number, text: string) {
+  if (!text.replace(/\s+/g, " ").trim()) throw new Error("Пустое сообщение");
+  if (!allowChat(room, seat)) throw new Error("Слишком много сообщений. Подождите немного.");
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    addChat(loaded.state, seat, text);
+    await save(room, loaded.version, loaded.state, query);
+  });
+}
+
+export async function timerRoom(room: string, seat: number, seconds: number) {
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    if (seat !== loaded.state.hostSeat) throw new Error("Таймер выбирает создатель");
+    setTurnLimit(loaded.state, seconds);
+    await save(room, loaded.version, loaded.state, query);
+  });
+}
+
+export async function readRoom(room: string, seat: number | null, sinceVersion?: number) {
+  await expireTurnIfNeeded(room);
+  const serverNow = Date.now();
+  if (sinceVersion != null) {
+    const version = await roomVersion(room);
+    if (version == null) throw new HttpError("Комната не найдена", 404);
+    if (version === sinceVersion) return { version, unchanged: true as const, seat, serverNow };
+  }
   const loaded = await load(room);
-  return { version: loaded.version, state: viewFor(loaded.state, seat), seat };
+  const depth = await historyDepth(room);
+  return {
+    version: loaded.version,
+    unchanged: false as const,
+    state: viewFor(loaded.state, seat),
+    seat,
+    canHostUndo: seat !== null && seat === loaded.state.hostSeat && depth > 0,
+    serverNow,
+  };
 }

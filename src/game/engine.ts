@@ -7,7 +7,9 @@ import {
   EXPEDITION_BY_ID,
   EXPEDITIONS,
   GOOD_NAME,
-  HIRE_COST,
+  hideHandCard,
+  hireCostCubes,
+  hireCostGoods,
   INDUSTRIES,
   INDUSTRY_BY_ID,
   NEW_WORLD,
@@ -26,11 +28,15 @@ import {
   SHIPYARDS,
   TRADE_COST,
   UPGRADE_COST,
+  UPGRADE_CUBE_COST,
 } from "./data";
 import type {
+  CardEffect,
   Cell,
   DeckId,
   EffectChoice,
+  ExpeditionHalf,
+  ExpeditionPick,
   GameAction,
   GameState,
   GoodId,
@@ -39,17 +45,13 @@ import type {
   ObjectiveKind,
   PlayerState,
   ScoreLine,
+  ScorePart,
   Tier,
 } from "./types";
 import { TIER_LABEL, TIERS } from "./types";
-
-const NEXT: Record<Tier, Tier | null> = {
-  farmer: "worker",
-  worker: "artisan",
-  artisan: "engineer",
-  engineer: "investor",
-  investor: null,
-};
+import type { ChatMessage } from "./types";
+import { CHAT_HISTORY_LIMIT, CHAT_TEXT_LIMIT, DEFAULT_TURN_LIMIT_SEC, TURN_LIMITS } from "./social";
+import { NEXT_TIER as NEXT, planUpgrades, type UpgradeStep } from "./upgrade";
 
 function zero(): Record<Tier, number> {
   return { farmer: 0, worker: 0, artisan: 0, engineer: 0, investor: 0 };
@@ -176,9 +178,15 @@ export function ensureHomeIsland(state: GameState): boolean {
     changed = true;
   }
   for (const player of state.players) {
-    if (homeIslandCurrent(player)) continue;
-    repairHomeIsland(state, player);
-    changed = true;
+    if (!homeIslandCurrent(player)) {
+      repairHomeIsland(state, player);
+      changed = true;
+    }
+    for (const card of player.played) {
+      if (Array.isArray(card.goods)) continue;
+      card.goods = [];
+      changed = true;
+    }
   }
   return changed;
 }
@@ -222,7 +230,7 @@ function shipTile(state: GameState, defId: string, fromSupply: boolean): PlacedT
   };
 }
 
-export function createLobby(playerCount: number, hostName: string, seed = Date.now()): GameState {
+export function createLobby(playerCount: number, hostName: string, seed = Date.now(), turnLimitSec: number = DEFAULT_TURN_LIMIT_SEC): GameState {
   const count = Math.min(4, Math.max(2, playerCount));
   const state: GameState = {
     phase: "lobby",
@@ -251,16 +259,138 @@ export function createLobby(playerCount: number, hostName: string, seed = Date.n
     turnHistory: [],
     canUndo: false,
     traded: [],
+    sales: [],
     usedObjectives: [],
     removedTileThisExpand: false,
     endTriggeredBy: null,
     finalRound: false,
     turnsLeftInRound: 0,
     log: [`Комната создана. Мест: ${count}.`],
+    chat: [],
+    chatSeq: 0,
+    turnLimitSec: normalizeTurnLimit(turnLimitSec),
+    turnStartedAt: null,
     winnerSeats: [],
     scores: null,
+    expeditionPicks: [],
+    scoringReady: [],
   };
   return state;
+}
+
+function normalizeTurnLimit(seconds: number): number {
+  return (TURN_LIMITS as readonly number[]).includes(seconds) ? seconds : DEFAULT_TURN_LIMIT_SEC;
+}
+
+export function ensureSocial(state: GameState): boolean {
+  let changed = false;
+  if (!Array.isArray(state.chat)) {
+    state.chat = [];
+    changed = true;
+  }
+  if (typeof state.chatSeq !== "number") {
+    state.chatSeq = state.chat.reduce((max, item) => Math.max(max, item.id), 0);
+    changed = true;
+  }
+  if (typeof state.turnLimitSec !== "number") {
+    state.turnLimitSec = 0;
+    changed = true;
+  }
+  if (state.turnStartedAt !== null && typeof state.turnStartedAt !== "number") {
+    state.turnStartedAt = null;
+    changed = true;
+  }
+  if (state.phase === "playing" && state.turnLimitSec > 0 && typeof state.turnStartedAt !== "number") {
+    state.turnStartedAt = Date.now();
+    changed = true;
+  }
+  if (state.phase !== "playing" && state.turnStartedAt !== null) {
+    state.turnStartedAt = null;
+    changed = true;
+  }
+  if (ensureScoring(state)) changed = true;
+  return changed;
+}
+
+export function ensureScoring(state: GameState): boolean {
+  let changed = false;
+  if (!Array.isArray(state.expeditionPicks)) {
+    state.expeditionPicks = state.players.map(() => null);
+    changed = true;
+  }
+  if (state.expeditionPicks.length !== state.players.length) {
+    state.expeditionPicks = state.players.map((_, seat) => state.expeditionPicks[seat] ?? null);
+    changed = true;
+  }
+  if (!Array.isArray(state.scoringReady)) {
+    state.scoringReady = state.players.map((_, seat) => Array.isArray(state.expeditionPicks[seat]));
+    changed = true;
+  }
+  if (state.scoringReady.length !== state.players.length) {
+    state.scoringReady = state.players.map((_, seat) => !!state.scoringReady[seat] || Array.isArray(state.expeditionPicks[seat]));
+    changed = true;
+  }
+  return changed;
+}
+
+function seatName(state: GameState, seat: number) {
+  return state.players[seat]?.name || state.seats[seat]?.name || "Игрок";
+}
+
+export function addChat(state: GameState, seat: number, text: string, now = Date.now()): ChatMessage {
+  ensureSocial(state);
+  if (!state.seats[seat]?.filled) throw new Error("Писать в чат могут только игроки за столом");
+  const cleaned = text.replace(/\s+/g, " ").trim().slice(0, CHAT_TEXT_LIMIT);
+  if (!cleaned) throw new Error("Пустое сообщение");
+  state.chatSeq += 1;
+  const message: ChatMessage = {
+    id: state.chatSeq,
+    seat,
+    name: seatName(state, seat),
+    text: cleaned,
+    at: now,
+  };
+  state.chat.push(message);
+  if (state.chat.length > CHAT_HISTORY_LIMIT) state.chat.shift();
+  return message;
+}
+
+export function setTurnLimit(state: GameState, seconds: number) {
+  ensureSocial(state);
+  if (state.phase !== "lobby") throw new Error("Таймер можно выбрать до начала партии");
+  if (!(TURN_LIMITS as readonly number[]).includes(seconds)) throw new Error("Некорректный таймер");
+  if (state.turnLimitSec === seconds) return;
+  state.turnLimitSec = seconds;
+  note(state, seconds ? `Таймер хода: ${seconds} с` : "Таймер хода выключен");
+}
+
+export function turnExpired(state: GameState, now = Date.now()): boolean {
+  ensureSocial(state);
+  if (state.phase !== "playing" || !state.turnLimitSec || typeof state.turnStartedAt !== "number") return false;
+  const current = state.players[state.current];
+  if (!current || current.isBot) return false;
+  return now >= state.turnStartedAt + state.turnLimitSec * 1000;
+}
+
+export function applyTimeout(state: GameState, now = Date.now()): GameState {
+  if (!turnExpired(state, now)) throw new Error("Время хода ещё не вышло");
+  let next = structuredClone(state);
+  const seat = next.current;
+  note(next, `${seatName(next, seat)} не успел сходить`);
+  if (!next.acted) next = applyAction(next, seat, { type: "festival" });
+  if (next.phase === "playing" && next.current === seat) {
+    next = applyAction(next, seat, { type: "endTurn" });
+  }
+  return next;
+}
+
+function keepLiveSocial(previous: GameState, live: GameState) {
+  ensureSocial(previous);
+  ensureSocial(live);
+  previous.chat = live.chat;
+  previous.chatSeq = live.chatSeq;
+  previous.turnLimitSec = live.turnLimitSec;
+  previous.turnStartedAt = live.turnStartedAt;
 }
 
 function emptySupply(): GameState["supply"] {
@@ -282,7 +412,7 @@ export function fillSeat(state: GameState, seat: number, name: string, isBot: bo
   note(state, `${name} занимает место ${seat + 1}`);
 }
 
-export function startGame(state: GameState) {
+export function startGame(state: GameState, firstSeat?: number) {
   if (state.phase !== "lobby") throw new Error("Партия уже началась");
   for (const seat of state.seats) {
     if (!seat.filled) {
@@ -300,18 +430,32 @@ export function startGame(state: GameState) {
   state.newWorldDeck = shuffle(state, NEW_WORLD.map((c) => c.id));
   state.objectives = shuffle(state, OBJECTIVES.map((c) => c.id)).slice(0, 5);
   state.players = state.seats.map((seat) => makePlayer(state, seat.seat, seat.name, seat.isBot));
-  state.players.forEach((player, index) => {
-    player.gold = index;
-    state.supply.gold -= index;
-    for (let i = 0; i < 7; i++) drawCard(state, player, "basic");
-    for (let i = 0; i < 2; i++) drawCard(state, player, "advanced");
+  const heldBasic: string[] = [];
+  const heldAdvanced: string[] = [];
+  state.players.forEach((player) => {
+    for (let i = 0; i < 7; i++) drawStartingCard(state, player, "basic", heldBasic);
+    for (let i = 0; i < 2; i++) drawStartingCard(state, player, "advanced", heldAdvanced);
   });
+  if (heldBasic.length) state.decks.basic = shuffle(state, [...heldBasic, ...state.decks.basic]);
+  if (heldAdvanced.length) state.decks.advanced = shuffle(state, [...heldAdvanced, ...state.decks.advanced]);
+  const rolled = Math.floor(rng(state) * state.players.length);
+  const startSeat = firstSeat ?? rolled;
+  if (!Number.isInteger(startSeat) || startSeat < 0 || startSeat >= state.players.length) {
+    throw new Error("Некорректный первый игрок");
+  }
+  for (let offset = 0; offset < state.players.length; offset++) {
+    const player = state.players[(startSeat + offset) % state.players.length];
+    player.gold = offset;
+    state.supply.gold -= offset;
+  }
   state.phase = "playing";
-  state.current = 0;
-  state.startSeat = 0;
+  state.expeditionPicks = state.players.map(() => null);
+  state.scoringReady = state.players.map(() => false);
+  state.current = startSeat;
+  state.startSeat = startSeat;
   state.turn = 1;
   beginTurn(state);
-  note(state, "Партия началась");
+  note(state, `Партия началась. Первым ходит ${state.players[startSeat].name}.`);
 }
 
 function makePlayer(state: GameState, seat: number, name: string, isBot: boolean): PlayerState {
@@ -371,6 +515,28 @@ function drawCard(state: GameState, player: PlayerState, deck: DeckId): boolean 
   return true;
 }
 
+function cardGivesEngineers(id: string): boolean {
+  const effect = CARD_BY_ID[id]?.effect;
+  return effect?.type === "cubes" && (effect.cubes.engineer ?? 0) > 0;
+}
+
+function drawStartingCard(state: GameState, player: PlayerState, deck: DeckId, held: string[]): boolean {
+  while (state.decks[deck].length > 0) {
+    const id = state.decks[deck].shift();
+    if (!id) break;
+    if (cardGivesEngineers(id)) {
+      held.push(id);
+      continue;
+    }
+    player.hand.push(id);
+    return true;
+  }
+  const fallback = held.shift();
+  if (!fallback) return false;
+  player.hand.push(fallback);
+  return true;
+}
+
 function beginTurn(state: GameState) {
   state.acted = false;
   state.extraActions = 0;
@@ -379,6 +545,8 @@ function beginTurn(state: GameState) {
   state.removedTileThisExpand = false;
   state.turnHistory = [];
   state.canUndo = false;
+  ensureSocial(state);
+  state.turnStartedAt = state.phase === "playing" && state.turnLimitSec > 0 ? Date.now() : null;
 }
 
 export function canTakeMainAction(state: GameState): boolean {
@@ -407,6 +575,10 @@ function tileOf(p: PlayerState, tileUid: string): PlacedTile | undefined {
 function placedTiles(p: PlayerState): PlacedTile[] {
   const uids = new Set(p.cells.map((cell) => cell.tileUid).filter((uid): uid is string => !!uid));
   return p.tiles.filter((tile) => uids.has(tile.uid));
+}
+
+function builtTileCount(p: PlayerState): number {
+  return placedTiles(p).filter((tile) => !tile.printed).length;
 }
 
 export function cubeTotal(p: PlayerState, tier?: Tier): number {
@@ -505,8 +677,71 @@ function producers(state: GameState, good: GoodId, exceptSeat: number): { seat: 
   return found.sort((a, b) => a.cost - b.cost);
 }
 
+function exploreTokens(p: PlayerState): number {
+  let n = placedTiles(p).filter((t) => t.kind === "ship" && t.shipKind === "explore").reduce((s, t) => s + (t.tokens ?? 0), 0);
+  for (const card of p.played) n += card.exploreTokens;
+  return n + p.bonusExplore;
+}
+
+export function islandProduces(p: PlayerState, good: GoodId): boolean {
+  return placedTiles(p).some((tile) => tile.kind === "industry" && INDUSTRY_BY_ID[tile.defId]?.output === good);
+}
+
+function saleGold(tier: Tier): number {
+  return tier === "engineer" ? 2 : 1;
+}
+
+export function goodBuyOffers(state: GameState, seat: number, good: GoodId): { fromSeat: number; cost: number; gold: number; name: string }[] {
+  if (NEW_WORLD_GOODS.has(good) || state.traded.includes(good)) return [];
+  const cheapest = new Map<number, { cost: number; tier: Tier }>();
+  for (const option of producers(state, good, seat)) {
+    const previous = cheapest.get(option.seat);
+    if (!previous || option.cost < previous.cost) cheapest.set(option.seat, { cost: option.cost, tier: option.tier });
+  }
+  return [...cheapest.entries()]
+    .map(([fromSeat, offer]) => ({ fromSeat, cost: offer.cost, gold: saleGold(offer.tier), name: player(state, fromSeat).name }))
+    .sort((a, b) => a.cost - b.cost || a.fromSeat - b.fromSeat);
+}
+
+export function goodBuyOffer(state: GameState, seat: number, good: GoodId): { fromSeat: number; cost: number } | null {
+  const option = goodBuyOffers(state, seat, good)[0];
+  if (!option) return null;
+  return { fromSeat: option.fromSeat, cost: option.cost };
+}
+
+export function tradeOfferCost(state: GameState, seat: number, good: GoodId, fromSeat: number): number | null {
+  return goodBuyOffers(state, seat, good).find((offer) => offer.fromSeat === fromSeat)?.cost ?? null;
+}
+
+export function tradePower(state: GameState, seat: number): number {
+  const p = player(state, seat);
+  const trade = tradeTokens(p);
+  if (!canConvert(state)) return trade;
+  return trade + Math.floor(exploreTokens(p) / 2);
+}
+
 function ownNewWorld(p: PlayerState, good: GoodId): boolean {
   return p.newWorld.some((id) => NEW_WORLD_BY_ID[id].goods.includes(good));
+}
+
+function cardGoods(card: { goods?: GoodId[] }): GoodId[] {
+  return card.goods ?? [];
+}
+
+function spendCardGood(p: PlayerState, good: GoodId): boolean {
+  for (const card of p.played) {
+    const list = cardGoods(card);
+    const index = list.indexOf(good);
+    if (index < 0) continue;
+    list.splice(index, 1);
+    card.goods = list;
+    return true;
+  }
+  return false;
+}
+
+export function leftoverCardTokens(card: { tradeTokens: number; exploreTokens: number; goods?: GoodId[] }): boolean {
+  return card.tradeTokens > 0 || card.exploreTokens > 0 || cardGoods(card).length > 0;
 }
 
 function hasObjectiveKind(state: GameState, type: ObjectiveKind["type"]): boolean {
@@ -557,6 +792,18 @@ export function previewPayment(state: GameState, seat: number, need: Need, choic
   }
 }
 
+function mergeCubes(list: Array<Partial<Record<Tier, number>> | undefined>): Partial<Record<Tier, number>> {
+  const cubes: Partial<Record<Tier, number>> = {};
+  for (const item of list) {
+    if (!item) continue;
+    for (const tier of TIERS) {
+      const count = item[tier] ?? 0;
+      if (count) cubes[tier] = (cubes[tier] ?? 0) + count;
+    }
+  }
+  return cubes;
+}
+
 export function actionNeed(state: GameState, action: GameAction): Need | null {
   if (action.type === "play") {
     const def = CARD_BY_ID[action.cardUid];
@@ -564,24 +811,27 @@ export function actionNeed(state: GameState, action: GameAction): Need | null {
     return { goods: def.costGoods, cubes: def.costCubes, trade: def.costTrade ?? 0, explore: def.costExplore ?? 0, expedition: def.costExpedition ?? 0, gold: 0 };
   }
   if (action.type === "hire") {
-    return { goods: action.tiers.flatMap((tier) => HIRE_COST[tier]), cubes: {}, trade: 0, explore: 0, gold: 0 };
+    return { goods: hireCostGoods(action.tiers), cubes: hireCostCubes(action.tiers), trade: 0, explore: 0, gold: 0 };
   }
   if (action.type === "upgrade") {
-    const goods: GoodId[] = [];
-    for (const step of action.steps) {
-      const next = NEXT[step.tier];
-      if (next) goods.push(...(UPGRADE_COST[`${step.tier}>${next}`] ?? []));
-    }
-    return { goods, cubes: {}, trade: 0, explore: 0, gold: 0 };
+    return { ...upgradeNeed(action.steps), trade: 0, explore: 0, gold: 0 };
   }
   if (action.type === "expandIndustry") {
-    return { goods: INDUSTRY_BY_ID[action.industryId]?.cost ?? [], cubes: {}, trade: 0, explore: 0, gold: 0 };
+    const def = INDUSTRY_BY_ID[action.industryId];
+    return { goods: def?.cost ?? [], cubes: def?.costCubes ?? {}, trade: 0, explore: 0, gold: 0 };
   }
   if (action.type === "expandShipyard") {
-    return { goods: SHIPYARD_BY_ID[action.shipyardId]?.cost ?? [], cubes: {}, trade: 0, explore: 0, gold: 0 };
+    const def = SHIPYARD_BY_ID[action.shipyardId];
+    return { goods: def?.cost ?? [], cubes: def?.costCubes ?? {}, trade: 0, explore: 0, gold: 0 };
   }
   if (action.type === "expandShips") {
-    return { goods: action.ships.flatMap((ship) => SHIP_BY_ID[ship.shipId]?.cost ?? []), cubes: {}, trade: 0, explore: 0, gold: 0 };
+    return {
+      goods: action.ships.flatMap((ship) => SHIP_BY_ID[ship.shipId]?.cost ?? []),
+      cubes: mergeCubes(action.ships.map((ship) => SHIP_BY_ID[ship.shipId]?.costCubes)),
+      trade: 0,
+      explore: 0,
+      gold: 0,
+    };
   }
   if (action.type === "objective" && OBJECTIVE_BY_ID[action.objectiveId]?.kind.type === "investorGold") {
     return { goods: [], cubes: { investor: 1 }, trade: 0, explore: 0, gold: 0 };
@@ -597,10 +847,16 @@ export function needsWorkerPay(need: Need | null): boolean {
 function applyPayment(state: GameState, seat: number, need: Need, choice: PayChoice, planning: boolean) {
   const p = player(state, seat);
   if (need.gold) payGold(state, p, need.gold);
-  for (const recall of choice.recalls ?? []) recallOne(state, p, recall.tier, recall.from);
+  if ((choice.recalls ?? []).length > 0) throw new Error("Жителей можно вернуть только в конце смены");
 
   const goods = countGoods(need.goods);
   void planning;
+  for (const good of Object.keys(goods)) {
+    while ((goods[good] ?? 0) > 0 && spendCardGood(p, good)) {
+      goods[good] -= 1;
+      if (planning) note(state, `С карты: ${GOOD_NAME[good]}`);
+    }
+  }
   for (const good of [...p.freeGoods]) {
     if ((goods[good] ?? 0) > 0) {
       goods[good] -= 1;
@@ -658,10 +914,20 @@ function applyPayment(state: GameState, seat: number, need: Need, choice: PayCho
       const options = producers(state, good, seat).filter((o) => o.seat === trade.fromSeat);
       if (options.length === 0) throw new Error("Этот игрок не производит ресурс");
       const cost = options[0].cost;
+      const gold = saleGold(options[0].tier);
       spendFlexibleTrade(state, p, cost);
       state.traded.push(good);
-      gainGold(state, player(state, trade.fromSeat), 1);
+      gainGold(state, player(state, trade.fromSeat), gold);
       left -= 1;
+      if (!planning) {
+        state.sales = [...(state.sales ?? []), {
+          id: (state.sales?.length ?? 0) + 1,
+          buyerSeat: seat,
+          sellerSeat: trade.fromSeat,
+          good,
+          gold,
+        }];
+      }
       note(state, `${p.name} покупает ${GOOD_NAME[good]} у ${player(state, trade.fromSeat).name}`);
     }
     if (left > 0) throw new Error(choice.manual ? `Назначьте производство: ${GOOD_NAME[good]}` : `Не хватает: ${GOOD_NAME[good]}`);
@@ -789,19 +1055,15 @@ function finishMain(state: GameState) {
 }
 
 function endTurn(state: GameState) {
-  const p = player(state);
-  for (const card of p.played) {
-    if (card.sameTurnOnly && !card.activated) card.activated = true;
-  }
   if (state.endTriggeredBy !== null) {
     state.turnsLeftInRound -= 1;
     if (state.turnsLeftInRound <= 0) {
       if (!state.finalRound) {
         state.finalRound = true;
         state.turnsLeftInRound = state.players.length;
-        note(state, "Последний раунд");
+        note(state, "Последний круг");
       } else {
-        finishGame(state);
+        beginScoring(state);
         return;
       }
     }
@@ -817,18 +1079,24 @@ function triggerEnd(state: GameState, p: PlayerState) {
   p.fireworks = true;
   const remaining = state.players.length - 1 - ((p.seat - state.startSeat + state.players.length) % state.players.length);
   state.turnsLeftInRound = remaining + 1;
-  note(state, `${p.name} разыгрывает последнюю карту и получает фейерверк`);
+  note(state, `${p.name} остаётся без карт и получает жетон фейерверка`);
 }
 
 export function applyAction(state: GameState, seat: number, action: GameAction): GameState {
   const next = structuredClone(state);
   next.turnHistory = next.turnHistory ?? [];
+  ensureSocial(next);
+  if (action.type === "scoreExpeditions") {
+    scoreExpeditions(next, seat, action.picks);
+    return next;
+  }
   requireTurn(next, seat);
   if (action.type === "undo") {
     const previous = next.turnHistory.pop();
     if (!previous) throw new Error("Нечего отменять");
     previous.turnHistory = next.turnHistory;
     previous.canUndo = previous.turnHistory.length > 0;
+    keepLiveSocial(previous, next);
     note(previous, `${player(previous, seat).name} отменяет действие`);
     return previous;
   }
@@ -860,6 +1128,7 @@ export function applyAction(state: GameState, seat: number, action: GameAction):
       requireMainAction(next);
       swapCards(next, p, action.cardUids);
       finishMain(next);
+      next.turnHistory = [];
       break;
     case "play":
       requireMainAction(next);
@@ -895,11 +1164,13 @@ export function applyAction(state: GameState, seat: number, action: GameAction):
       requireMainAction(next);
       openOldWorld(next, p, action.pay, action.place);
       finishMain(next);
+      next.turnHistory = [];
       break;
     case "newWorld":
       requireMainAction(next);
       openNewWorld(next, p, action.pay ?? {});
       finishMain(next);
+      next.turnHistory = [];
       break;
     case "expedition":
       requireMainAction(next);
@@ -909,6 +1180,7 @@ export function applyAction(state: GameState, seat: number, action: GameAction):
     default:
       throw new Error("Неизвестное действие");
   }
+  if (next.phase === "playing") triggerEnd(next, p);
   next.canUndo = (next.turnHistory?.length ?? 0) > 0;
   return next;
 }
@@ -930,6 +1202,7 @@ function festival(state: GameState, p: PlayerState) {
   for (const card of p.played) {
     card.tradeTokens = 0;
     card.exploreTokens = 0;
+    card.goods = [];
   }
   p.bonusTrade = 0;
   p.bonusExplore = 0;
@@ -942,6 +1215,7 @@ function swapCards(state: GameState, p: PlayerState, cardUids: string[]) {
     const index = p.hand.indexOf(id);
     if (index < 0) throw new Error("Карты нет на руке");
     const def = CARD_BY_ID[id];
+    if (!def) throw new Error("Нет такой карты");
     if (state.decks[def.deck].length === 0) throw new Error("Колода пуста, обмен невозможен");
     p.hand.splice(index, 1);
     state.decks[def.deck].push(id);
@@ -954,6 +1228,7 @@ function playCard(state: GameState, p: PlayerState, cardUid: string, pay: PayCho
   const index = p.hand.indexOf(cardUid);
   if (index < 0) throw new Error("Карты нет на руке");
   const def = CARD_BY_ID[cardUid];
+  if (!def) throw new Error("Нет такой карты");
   applyPayment(state, p.seat, {
     goods: def.costGoods,
     cubes: def.costCubes,
@@ -963,16 +1238,21 @@ function playCard(state: GameState, p: PlayerState, cardUid: string, pay: PayCho
     gold: 0,
   }, pay, false);
   p.hand.splice(index, 1);
+  const playedUid = uid(state, "c");
   p.played.push({
-    uid: uid(state, "c"),
+    uid: playedUid,
     defId: def.id,
     activated: false,
     tradeTokens: 0,
     exploreTokens: 0,
-    sameTurnOnly: def.effect.type === "extraAction" || def.effect.type === "tuck",
+    goods: [],
   });
   note(state, `${p.name} разыгрывает «${def.name}»`);
-  triggerEnd(state, p);
+  if (activatesOnPlay(def.effect)) activateCard(state, p, playedUid);
+}
+
+function activatesOnPlay(effect: CardEffect): boolean {
+  return effect.type === "tokens" || effect.type === "goldTrade" || effect.type === "expedition";
 }
 
 function gainCubes(state: GameState, p: PlayerState, cubes: Partial<Record<Tier, number>>) {
@@ -997,11 +1277,13 @@ function activateCard(state: GameState, p: PlayerState, cardUid: string, choice?
   if (effect.type === "tokens") {
     card.tradeTokens += effect.trade ?? 0;
     card.exploreTokens += effect.explore ?? 0;
+    note(state, `${p.name} кладёт жетоны на «${def.name}». Их можно потратить до фестиваля`);
   }
   if (effect.type === "gold") gainGold(state, p, effect.amount);
   if (effect.type === "goldTrade") {
     gainGold(state, p, effect.gold);
     card.tradeTokens += effect.trade;
+    note(state, `${p.name} кладёт жетоны торговли на «${def.name}». Их можно потратить до фестиваля`);
   }
   if (effect.type === "expedition") {
     for (let i = 0; i < effect.count; i++) {
@@ -1012,10 +1294,9 @@ function activateCard(state: GameState, p: PlayerState, cardUid: string, choice?
   if (effect.type === "newWorld") {
     const good = choice?.newWorldGood;
     if (!good || !effect.goods.includes(good)) throw new Error("Выберите ресурс Нового Света");
-    note(state, `${p.name} получает ${GOOD_NAME[good]} до конца оплаты следующего действия`);
     card.activated = true;
-    p.freeGoods.push(good);
-    note(state, `${p.name} получает ${GOOD_NAME[good]}`);
+    card.goods = [...cardGoods(card), good];
+    note(state, `${p.name} кладёт ${GOOD_NAME[good]} на «${def.name}». Жетон можно потратить до фестиваля`);
     return;
   }
   if (effect.type === "upgrade") {
@@ -1023,13 +1304,15 @@ function activateCard(state: GameState, p: PlayerState, cardUid: string, choice?
     if (steps.length > effect.count) throw new Error("Слишком много улучшений");
     for (const step of steps) {
       if (!effect.tiers.includes(step.tier)) throw new Error("Этот житель нельзя улучшить эффектом");
+    }
+    for (const step of resolveUpgrades(p, steps)) {
       upgradeOne(state, p, step.tier, step.from);
     }
   }
   if (effect.type === "extraAction") state.extraActions += 1;
   if (effect.type === "tuck") {
     const ids = choice?.tuck ?? [];
-    if (ids.length > effect.count) throw new Error("Можно убрать не больше двух карт");
+    if (ids.length > effect.count) throw new Error(`Можно убрать не больше ${effect.count} карт`);
     for (const id of ids) {
       const index = p.hand.indexOf(id);
       if (index < 0) throw new Error("Карты нет на руке");
@@ -1043,7 +1326,7 @@ function activateCard(state: GameState, p: PlayerState, cardUid: string, choice?
 
 function hire(state: GameState, p: PlayerState, tiers: Tier[], pay: PayChoice) {
   if (tiers.length < 1 || tiers.length > 3) throw new Error("Можно нанять от 1 до 3 жителей");
-  applyPayment(state, p.seat, { goods: tiers.flatMap((tier) => HIRE_COST[tier]), cubes: {}, trade: 0, explore: 0, gold: 0 }, pay, false);
+  applyPayment(state, p.seat, { goods: hireCostGoods(tiers), cubes: hireCostCubes(tiers), trade: 0, explore: 0, gold: 0 }, pay, false);
   for (const tier of tiers) gainCubes(state, p, { [tier]: 1 });
   note(state, `${p.name} нанимает жителей`);
 }
@@ -1062,7 +1345,8 @@ function upgradeOne(state: GameState, p: PlayerState, tier: Tier, from: "home" |
     p.exhausted[next] += 1;
   } else {
     const tile = tileOf(p, from);
-    const wp = tile?.workplaces.find((w) => w.cube === tier);
+    if (!tile || !p.cells.some((cell) => cell.tileUid === tile.uid)) throw new Error("Нет жителя для улучшения");
+    const wp = tile.workplaces.find((w) => w.cube === tier);
     if (!wp) throw new Error("Нет жителя для улучшения");
     wp.cube = next;
   }
@@ -1070,18 +1354,47 @@ function upgradeOne(state: GameState, p: PlayerState, tier: Tier, from: "home" |
   state.supply.cubes[next] -= 1;
 }
 
-function upgrade(state: GameState, p: PlayerState, steps: { tier: Tier; from: "home" | string }[], pay: PayChoice) {
-  if (steps.length < 1 || steps.length > 3) throw new Error("Можно сделать от 1 до 3 улучшений");
+function workplacePicks(p: PlayerState, steps: UpgradeStep[]) {
+  const used = new Map<string, Set<number>>();
+  return steps.flatMap((step) => {
+    if (!step.from || step.from === "home" || step.from === "exhausted-slot") return [];
+    const tile = tileOf(p, step.from);
+    if (!tile) return [];
+    const taken = used.get(tile.uid) ?? new Set<number>();
+    const index = tile.workplaces.findIndex((place, placeIndex) => place.cube === step.tier && !taken.has(placeIndex));
+    if (index < 0) return [];
+    taken.add(index);
+    used.set(tile.uid, taken);
+    return [{ tileUid: step.from, index }];
+  });
+}
+
+function resolveUpgrades(p: PlayerState, steps: UpgradeStep[]) {
+  const plan = planUpgrades(p, steps.map((step) => step.tier), workplacePicks(p, steps), p.isBot);
+  if (plan.status === "impossible") throw new Error(plan.error);
+  if (plan.status === "need-workplace") throw new Error("Укажите жителя на рабочем месте");
+  return plan.steps;
+}
+
+function upgradeNeed(steps: { tier: Tier }[]): { goods: GoodId[]; cubes: Partial<Record<Tier, number>> } {
   const goods: GoodId[] = [];
+  const cubeCosts: Array<Partial<Record<Tier, number>> | undefined> = [];
   for (const step of steps) {
     const next = NEXT[step.tier];
-    if (!next) throw new Error("Инвестора нельзя улучшить");
-    goods.push(...(UPGRADE_COST[`${step.tier}>${next}`] ?? []));
+    if (!next) continue;
+    const key = `${step.tier}>${next}`;
+    goods.push(...(UPGRADE_COST[key] ?? []));
+    cubeCosts.push(UPGRADE_CUBE_COST[key]);
   }
-  applyPayment(state, p.seat, { goods, cubes: {}, trade: 0, explore: 0, gold: 0 }, pay, false);
-  for (const step of steps) {
-    const next = NEXT[step.tier];
-    if (!next) throw new Error("Инвестора нельзя улучшить");
+  return { goods, cubes: mergeCubes(cubeCosts) };
+}
+
+function upgrade(state: GameState, p: PlayerState, steps: UpgradeStep[], pay: PayChoice) {
+  if (steps.length < 1 || steps.length > 3) throw new Error("Можно сделать от 1 до 3 улучшений");
+  if (steps.some((step) => !NEXT[step.tier])) throw new Error("Инвестора нельзя улучшить");
+  const need = upgradeNeed(steps);
+  applyPayment(state, p.seat, { goods: need.goods, cubes: need.cubes, trade: 0, explore: 0, gold: 0 }, pay, false);
+  for (const step of resolveUpgrades(p, steps)) {
     upgradeOne(state, p, step.tier, step.from);
   }
   note(state, `${p.name} улучшает жителей`);
@@ -1147,7 +1460,7 @@ function expandIndustry(state: GameState, p: PlayerState, action: Extract<GameAc
   if (hasIndustry(p, def.id)) throw new Error("Такая промышленность уже есть");
   const cell = cellOf(p, action.cellId);
   if (cell.kind === "sea") throw new Error("Промышленность ставится на сушу");
-  applyPayment(state, p.seat, { goods: def.cost, cubes: {}, trade: 0, explore: 0, gold: 0 }, action.pay, false);
+  applyPayment(state, p.seat, { goods: def.cost, cubes: def.costCubes ?? {}, trade: 0, explore: 0, gold: 0 }, action.pay, false);
   state.supply.industries[def.id] -= 1;
   placeOver(state, p, cell, industryTile(state, def.id, false));
   note(state, `${p.name} строит ${def.name}`);
@@ -1160,7 +1473,7 @@ function expandShipyard(state: GameState, p: PlayerState, action: Extract<GameAc
   if ((state.supply.shipyards[def.id] ?? 0) <= 0) throw new Error("Верфи закончились");
   const cell = cellOf(p, action.cellId);
   if (cell.kind !== "coast") throw new Error("Верфь ставится на побережье");
-  applyPayment(state, p.seat, { goods: def.cost, cubes: {}, trade: 0, explore: 0, gold: 0 }, action.pay, false);
+  applyPayment(state, p.seat, { goods: def.cost, cubes: def.costCubes ?? {}, trade: 0, explore: 0, gold: 0 }, action.pay, false);
   state.supply.shipyards[def.id] -= 1;
   placeOver(state, p, cell, shipyardTile(state, def.id));
   note(state, `${p.name} строит ${def.name}`);
@@ -1170,21 +1483,29 @@ function expandShips(state: GameState, p: PlayerState, action: Extract<GameActio
   removeBuilt(state, p, action.removeUid);
   const yards = placedTiles(p).filter((t) => t.kind === "shipyard").map((t) => t.strength ?? 0).sort((a, b) => b - a);
   if (action.ships.length < 1 || action.ships.length > yards.length) throw new Error("Не хватает верфей");
-  const strengths = action.ships.map((s) => SHIP_BY_ID[s.shipId].strength).sort((a, b) => b - a);
+  const strengths = action.ships.map((s) => {
+    const def = SHIP_BY_ID[s.shipId];
+    if (!def) throw new Error("Нет такого корабля");
+    return def.strength;
+  }).sort((a, b) => b - a);
   strengths.forEach((strength, index) => {
     if (strength > yards[index]) throw new Error("Верфь не может построить этот корабль");
   });
   const goods: string[] = [];
+  const cubeCosts: Array<Partial<Record<Tier, number>> | undefined> = [];
   for (const ship of action.ships) {
     const def = SHIP_BY_ID[ship.shipId];
+    if (!def) throw new Error("Нет такого корабля");
     if ((state.supply.ships[def.id] ?? 0) <= 0) throw new Error("Такие корабли закончились");
     const cell = cellOf(p, ship.cellId);
     if (cell.kind !== "sea" || cell.tileUid) throw new Error("Корабль ставится на свободное море");
     goods.push(...def.cost);
+    cubeCosts.push(def.costCubes);
   }
-  applyPayment(state, p.seat, { goods, cubes: {}, trade: 0, explore: 0, gold: 0 }, action.pay, false);
+  applyPayment(state, p.seat, { goods, cubes: mergeCubes(cubeCosts), trade: 0, explore: 0, gold: 0 }, action.pay, false);
   for (const ship of action.ships) {
     const def = SHIP_BY_ID[ship.shipId];
+    if (!def) throw new Error("Нет такого корабля");
     state.supply.ships[def.id] -= 1;
     if (def.kind === "trade") state.supply.trade -= def.strength;
     else state.supply.explore -= def.strength;
@@ -1212,7 +1533,7 @@ function printOnOldWorld(p: PlayerState, cellId: string, tile: PlacedTile) {
   cell.tileUid = tile.uid;
 }
 
-function openOldWorld(state: GameState, p: PlayerState, pay: PayChoice, place?: { industryCell?: string; shipCell?: string; upgrade?: { tier: Tier; from: "home" | string }[] }) {
+function openOldWorld(state: GameState, p: PlayerState, pay: PayChoice, place?: { industryCell?: string; shipCell?: string; upgrade?: UpgradeStep[] }) {
   if (p.oldWorld.length >= 4) throw new Error("Больше четырёх островов Старого Света нельзя");
   if (state.oldWorldDeck.length === 0) throw new Error("Острова закончились");
   applyPayment(state, p.seat, { goods: [], cubes: {}, trade: 0, explore: exploreCost(p.oldWorld.length), gold: 0 }, pay, false);
@@ -1246,7 +1567,7 @@ function openOldWorld(state: GameState, p: PlayerState, pay: PayChoice, place?: 
     printOnOldWorld(p, `o${island}-sea-0`, shipTile(state, bonus.shipId, false));
   }
   if (bonus.type === "upgrade") {
-    for (const step of place?.upgrade ?? []) upgradeOne(state, p, step.tier, step.from);
+    for (const step of resolveUpgrades(p, place?.upgrade ?? [])) upgradeOne(state, p, step.tier, step.from);
   }
   note(state, `${p.name} открывает ${OLD_WORLD_BY_ID[id].name}`);
 }
@@ -1303,61 +1624,265 @@ function metric(p: PlayerState, metricName: string): number {
   return 0;
 }
 
-function expeditionScore(state: GameState, p: PlayerState): number {
-  const zoo = hasObjectiveKind(state, "zoo") ? 1 : 0;
-  const museum = hasObjectiveKind(state, "museum") ? 1 : 0;
+export function expeditionFillNeed(ids: string[]): Record<Tier, number> {
+  const need = zero();
+  for (const id of ids) {
+    const card = EXPEDITION_BY_ID[id];
+    if (!card) continue;
+    need[card.animalTier] += 1;
+    need[card.artifactTier] += 1;
+  }
+  return need;
+}
+
+function majorityMetricLabel(metricName: string): string {
+  if (metricName === "engineers") return "инженеры";
+  if (metricName === "investors") return "инвесторы";
+  if (metricName === "expeditions") return "экспедиции";
+  if (metricName === "tradeTokens") return "торговый флот";
+  return "население";
+}
+
+function cardParts(p: PlayerState): ScorePart[] {
+  return p.played.map((card) => {
+    const def = CARD_BY_ID[card.defId];
+    const points = def?.points ?? 0;
+    return {
+      key: card.uid,
+      label: def?.name ?? card.defId,
+      detail: `${points} ПО`,
+      points,
+    };
+  });
+}
+
+function expeditionPickKey(pick: ExpeditionPick): string {
+  return `${pick.index}:${pick.half}`;
+}
+
+function expeditionBonus(state: GameState, half: ExpeditionHalf): number {
+  if (half === "animal") return hasObjectiveKind(state, "zoo") ? 1 : 0;
+  return hasObjectiveKind(state, "museum") ? 1 : 0;
+}
+
+function expeditionHalfInfo(p: PlayerState, pick: ExpeditionPick) {
+  const card = EXPEDITION_BY_ID[p.expeditions[pick.index] ?? ""];
+  if (!card) return null;
+  if (pick.half === "animal") {
+    return { card, label: card.animal, tier: card.animalTier, points: card.animalPoints };
+  }
+  return { card, label: card.artifact, tier: card.artifactTier, points: card.artifactPoints };
+}
+
+function greedyExpeditionPicks(p: PlayerState): ExpeditionPick[] {
   const pool = zero();
   for (const tier of TIERS) pool[tier] = cubeTotal(p, tier);
-  let score = 0;
-  for (const id of p.expeditions) {
+  const picks: ExpeditionPick[] = [];
+  p.expeditions.forEach((id, index) => {
     const card = EXPEDITION_BY_ID[id];
+    if (!card) return;
     if (pool[card.animalTier] > 0) {
       pool[card.animalTier] -= 1;
-      score += card.animalPoints + zoo;
+      picks.push({ index, half: "animal" });
     }
     if (pool[card.artifactTier] > 0) {
       pool[card.artifactTier] -= 1;
-      score += card.artifactPoints + museum;
+      picks.push({ index, half: "artifact" });
     }
-  }
-  return score;
+  });
+  return picks;
 }
 
-function objectiveScore(state: GameState, p: PlayerState): number {
-  let score = 0;
-  for (const id of state.objectives) {
-    const kind = OBJECTIVE_BY_ID[id]?.kind;
-    if (!kind) continue;
-    if (kind.type === "industryPoints") {
-      for (const industryId of kind.industryIds) {
-        if (hasIndustry(p, industryId)) score += kind.points;
+export function bestExpeditionPicks(state: GameState, p: PlayerState): ExpeditionPick[] {
+  const picks: ExpeditionPick[] = [];
+  for (const tier of TIERS) {
+    const slots: { pick: ExpeditionPick; value: number }[] = [];
+    p.expeditions.forEach((id, index) => {
+      const card = EXPEDITION_BY_ID[id];
+      if (!card) return;
+      if (card.animalTier === tier) {
+        slots.push({
+          pick: { index, half: "animal" },
+          value: card.animalPoints + expeditionBonus(state, "animal"),
+        });
       }
+      if (card.artifactTier === tier) {
+        slots.push({
+          pick: { index, half: "artifact" },
+          value: card.artifactPoints + expeditionBonus(state, "artifact"),
+        });
+      }
+    });
+    slots.sort((a, b) => b.value - a.value || a.pick.index - b.pick.index || a.pick.half.localeCompare(b.pick.half));
+    const take = Math.min(cubeTotal(p, tier), slots.length);
+    for (let i = 0; i < take; i++) picks.push(slots[i].pick);
+  }
+  picks.sort((a, b) => a.index - b.index || a.half.localeCompare(b.half));
+  return picks;
+}
+
+function assignmentPicks(state: GameState, p: PlayerState): ExpeditionPick[] {
+  const stored = state.expeditionPicks?.[p.seat];
+  if (Array.isArray(stored)) return stored;
+  if (state.phase === "finished") return greedyExpeditionPicks(p);
+  return bestExpeditionPicks(state, p);
+}
+
+export function validateExpeditionPicks(state: GameState, p: PlayerState, raw: ExpeditionPick[]): ExpeditionPick[] {
+  if (!Array.isArray(raw)) throw new Error("Выберите пункты карт экспедиций");
+  const seen = new Set<string>();
+  const used = zero();
+  const picks: ExpeditionPick[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") throw new Error("Некорректный выбор экспедиции");
+    const index = Number(item.index);
+    const half = item.half;
+    if (!Number.isInteger(index) || index < 0 || index >= p.expeditions.length) throw new Error("Нет такой карты экспедиции");
+    if (half !== "animal" && half !== "artifact") throw new Error("Нужно выбрать животное или артефакт");
+    const pick = { index, half };
+    const key = expeditionPickKey(pick);
+    if (seen.has(key)) throw new Error("Этот пункт экспедиции уже выбран");
+    const info = expeditionHalfInfo(p, pick);
+    if (!info) throw new Error("Карта экспедиции недоступна");
+    used[info.tier] += 1;
+    if (used[info.tier] > cubeTotal(p, info.tier)) {
+      throw new Error(`Не хватает жителей: ${TIER_LABEL[info.tier]}`);
     }
-    if (kind.type === "fewOldWorld" && p.oldWorld.length <= 1) score += kind.points;
-    if (kind.type === "newWorldPoints") score += kind.points * p.newWorld.length;
-    if (kind.type === "handPenalty") score -= kind.points * p.hand.length;
+    seen.add(key);
+    picks.push(pick);
+  }
+  picks.sort((a, b) => a.index - b.index || a.half.localeCompare(b.half));
+  return picks;
+}
+
+function expeditionParts(state: GameState, p: PlayerState): ScorePart[] {
+  const zoo = expeditionBonus(state, "animal");
+  const museum = expeditionBonus(state, "artifact");
+  const chosen = new Set(assignmentPicks(state, p).map(expeditionPickKey));
+  const pool = zero();
+  for (const tier of TIERS) pool[tier] = cubeTotal(p, tier);
+  const parts: ScorePart[] = [];
+  p.expeditions.forEach((id, index) => {
+    const card = EXPEDITION_BY_ID[id];
+    if (!card) return;
+    for (const half of ["animal", "artifact"] as ExpeditionHalf[]) {
+      const info = expeditionHalfInfo(p, { index, half });
+      if (!info) continue;
+      const selected = chosen.has(`${index}:${half}`);
+      const ready = selected && pool[info.tier] > 0;
+      if (ready) pool[info.tier] -= 1;
+      const bonus = half === "animal" ? zoo : museum;
+      const bonusLabel = half === "animal" ? "зоопарк" : "музей";
+      parts.push({
+        key: `${id}-${index}-${half}`,
+        label: info.label,
+        detail: ready
+          ? `${TIER_LABEL[info.tier]}: ${info.points}${bonus ? ` + ${bonusLabel} ${bonus}` : ""}`
+          : selected
+            ? `нет свободного жителя: ${TIER_LABEL[info.tier]}`
+            : "не активировано",
+        points: ready ? info.points + bonus : 0,
+      });
+    }
+  });
+  return parts;
+}
+
+function objectiveParts(state: GameState, p: PlayerState): ScorePart[] {
+  const parts: ScorePart[] = [];
+  for (const id of state.objectives) {
+    const def = OBJECTIVE_BY_ID[id];
+    const kind = def?.kind;
+    if (!def || !kind) continue;
+    if (kind.type === "industryPoints") {
+      const built = kind.industryIds.filter((industryId) => hasIndustry(p, industryId));
+      const names = built.map((industryId) => INDUSTRY_BY_ID[industryId]?.name ?? industryId);
+      parts.push({
+        key: id,
+        label: def.name,
+        detail: built.length ? `${names.join(", ")} × ${kind.points}` : "нет подходящих производств",
+        points: built.length * kind.points,
+      });
+    }
+    if (kind.type === "fewOldWorld") {
+      const scored = p.oldWorld.length <= 1;
+      parts.push({
+        key: id,
+        label: def.name,
+        detail: `островов Старого Света: ${p.oldWorld.length}${scored ? "" : ", нужно не больше одного"}`,
+        points: scored ? kind.points : 0,
+      });
+    }
+    if (kind.type === "newWorldPoints") {
+      parts.push({
+        key: id,
+        label: def.name,
+        detail: `${p.newWorld.length} × ${kind.points}`,
+        points: kind.points * p.newWorld.length,
+      });
+    }
+    if (kind.type === "handPenalty") {
+      parts.push({
+        key: id,
+        label: def.name,
+        detail: `${p.hand.length} карт на руке × −${kind.points}`,
+        points: -kind.points * p.hand.length,
+      });
+    }
     if (kind.type === "majority") {
       const values = state.players.map((other) => metric(other, kind.metric)).sort((a, b) => b - a);
       const mine = metric(p, kind.metric);
       const best = values[0];
       const second = values.find((v) => v < best) ?? -1;
-      if (mine === best && best > 0) score += kind.first;
-      else if (mine === second && second > 0) score += kind.second;
+      let points = 0;
+      let place = "без места";
+      if (mine === best && best > 0) {
+        points += kind.first;
+        place = "первое место";
+      } else if (mine === second && second > 0) {
+        points += kind.second;
+        place = "второе место";
+      }
       const tiedBest = state.players.filter((other) => metric(other, kind.metric) === best).length;
-      if (tiedBest > 1 && mine === best) score += kind.second;
+      if (tiedBest > 1 && mine === best) {
+        points += kind.second;
+        place = "ничья за первое, плюс очки второго места";
+      }
+      parts.push({
+        key: id,
+        label: def.name,
+        detail: `${majorityMetricLabel(kind.metric)}: ${mine}. ${place}`,
+        points,
+      });
+    }
+    if (kind.type === "zoo" || kind.type === "museum") {
+      parts.push({
+        key: id,
+        label: def.name,
+        detail: kind.type === "zoo"
+          ? "каждое засчитанное животное даёт ещё 1 очко в экспедициях"
+          : "каждый засчитанный артефакт даёт ещё 1 очко в экспедициях",
+        points: 0,
+      });
     }
   }
-  return score;
+  return parts;
 }
 
-function finishGame(state: GameState) {
+function sumParts(parts: ScorePart[]): number {
+  return parts.reduce((sum, part) => sum + part.points, 0);
+}
+
+export function buildScores(state: GameState): ScoreLine[] {
   const scores: ScoreLine[] = state.players.map((p) => {
-    const cards = p.played.reduce((s, c) => s + (CARD_BY_ID[c.defId]?.points ?? 0), 0);
-    const expeditions = expeditionScore(state, p);
+    const cardsList = cardParts(p);
+    const expeditionList = expeditionParts(state, p);
+    const objectiveList = objectiveParts(state, p);
+    const cards = sumParts(cardsList);
+    const expeditions = sumParts(expeditionList);
     const gold = Math.floor(p.gold / 3);
     const fireworks = p.fireworks ? 7 : 0;
-    const objectives = objectiveScore(state, p);
-    const buildings = p.tiles.length;
+    const objectives = sumParts(objectiveList);
     return {
       seat: p.seat,
       name: p.name,
@@ -1367,21 +1892,67 @@ function finishGame(state: GameState) {
       fireworks,
       objectives,
       total: cards + expeditions + gold + fireworks + objectives,
-      buildings,
+      buildings: builtTileCount(p),
       hand: p.hand.length,
+      goldLeft: p.gold,
+      cardParts: cardsList,
+      expeditionParts: expeditionList,
+      objectiveParts: objectiveList,
     };
   });
   scores.sort((a, b) => b.total - a.total || b.buildings - a.buildings || a.hand - b.hand);
+  return scores;
+}
+
+function commitExpeditionPicks(state: GameState, p: PlayerState, picks: ExpeditionPick[]) {
+  ensureScoring(state);
+  state.expeditionPicks[p.seat] = picks;
+  state.scoringReady[p.seat] = true;
+}
+
+function beginScoring(state: GameState) {
+  ensureScoring(state);
+  state.phase = "scoring";
+  state.turnStartedAt = null;
+  state.scores = null;
+  state.winnerSeats = [];
+  state.expeditionPicks = state.players.map(() => null);
+  state.scoringReady = state.players.map(() => false);
+  note(state, "Игроки выбирают, какие пункты экспедиций активировать");
+  for (const p of state.players) {
+    if (p.isBot) commitExpeditionPicks(state, p, bestExpeditionPicks(state, p));
+    else if (p.expeditions.length === 0) commitExpeditionPicks(state, p, []);
+  }
+  if (state.scoringReady.every(Boolean)) finishGame(state);
+}
+
+function scoreExpeditions(state: GameState, seat: number, picks: ExpeditionPick[]) {
+  if (state.phase !== "scoring") throw new Error("Сейчас нельзя выбирать экспедиции");
+  const p = state.players[seat];
+  if (!p) throw new Error("Игрок не найден");
+  const next = validateExpeditionPicks(state, p, picks);
+  const already = !!state.scoringReady[seat];
+  commitExpeditionPicks(state, p, next);
+  note(state, already ? `${p.name} меняет выбор экспедиций` : `${p.name} выбирает пункты экспедиций`);
+  if (state.scoringReady.every(Boolean)) finishGame(state);
+}
+
+function finishGame(state: GameState) {
+  const scores = buildScores(state);
   const top = scores[0];
   state.scores = scores;
   state.winnerSeats = scores.filter((s) => s.total === top.total && s.buildings === top.buildings && s.hand === top.hand).map((s) => s.seat);
   state.phase = "finished";
+  state.turnStartedAt = null;
   note(state, "Партия окончена");
 }
 
 export function viewFor(state: GameState, seat: number | null) {
+  ensureSocial(state);
   const copy = structuredClone(state);
+  copy.seed = 0;
   if (copy.phase === "lobby") return copy;
+  ensureScoring(copy);
   copy.decks = {
     basic: copy.decks.basic.map(() => "x"),
     advanced: copy.decks.advanced.map(() => "x"),
@@ -1395,8 +1966,18 @@ export function viewFor(state: GameState, seat: number | null) {
   copy.canUndo = seat !== null && seat === state.current && state.phase === "playing" && historyLength > 0;
   for (const p of copy.players) {
     if (seat === null || p.seat !== seat) {
-      p.hand = p.hand.map(() => "hidden");
+      p.hand = p.hand.map((id) => hideHandCard(id));
       if (copy.phase !== "finished") p.expeditions = p.expeditions.map(() => "hidden");
+      if (copy.phase === "scoring") copy.expeditionPicks[p.seat] = null;
+    }
+  }
+  if (copy.phase === "finished") {
+    copy.scores = buildScores(copy);
+    const top = copy.scores[0];
+    if (top) {
+      copy.winnerSeats = copy.scores
+        .filter((line) => line.total === top.total && line.buildings === top.buildings && line.hand === top.hand)
+        .map((line) => line.seat);
     }
   }
   return copy;

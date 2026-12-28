@@ -1,13 +1,21 @@
 export const DECK_COOKIE = "harbor-deck";
 
-export function deckAccessAllowed(cookieValue: string | undefined): boolean {
-  const key = process.env.HARBOR_DECK_KEY?.trim() ?? "";
-  if (!key) return process.env.NODE_ENV !== "production";
-  return Boolean(cookieValue) && safeEqual(cookieValue ?? "", key);
+export async function deckToken(key: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`harbor-deck-v1:${key}`);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export function deckAccessResponse(request: Request): Response | null {
-  if (deckAccessAllowed(readDeckCookie(request.headers.get("cookie")))) return null;
+export async function deckAccessAllowed(cookieValue: string | undefined): Promise<boolean> {
+  const key = process.env.HARBOR_DECK_KEY?.trim() ?? "";
+  if (!key) return process.env.NODE_ENV !== "production";
+  if (!cookieValue) return false;
+  const expected = await deckToken(key);
+  return safeEqual(cookieValue, expected);
+}
+
+export async function deckAccessResponse(request: Request): Promise<Response | null> {
+  if (await deckAccessAllowed(readDeckCookie(request.headers.get("cookie")))) return null;
   return new Response("Not found", { status: 404 });
 }
 

@@ -2,7 +2,6 @@
 
 export const TABLE_TABS = [
   { id: "island", label: "Остров" },
-  { id: "market", label: "Рынок" },
   { id: "hand", label: "Рука" },
   { id: "rivals", label: "Соперники" },
   { id: "log", label: "Журнал" },

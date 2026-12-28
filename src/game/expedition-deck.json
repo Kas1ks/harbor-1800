@@ -1,0 +1,200 @@
+[
+  {
+    "id": "e0",
+    "animal": "Слон",
+    "artifact": "Меч",
+    "animalTier": "artisan",
+    "artifactTier": "artisan",
+    "animalPoints": 1,
+    "artifactPoints": 1
+  },
+  {
+    "id": "e1",
+    "animal": "Пантера",
+    "artifact": "Изумруд",
+    "animalTier": "artisan",
+    "artifactTier": "artisan",
+    "animalPoints": 1,
+    "artifactPoints": 1
+  },
+  {
+    "id": "e2",
+    "animal": "Скат",
+    "artifact": "Монета",
+    "animalTier": "artisan",
+    "artifactTier": "artisan",
+    "animalPoints": 1,
+    "artifactPoints": 1
+  },
+  {
+    "id": "e3",
+    "animal": "Крокодил",
+    "artifact": "Шлем",
+    "animalTier": "artisan",
+    "artifactTier": "artisan",
+    "animalPoints": 1,
+    "artifactPoints": 1
+  },
+  {
+    "id": "e4",
+    "animal": "Фламинго",
+    "artifact": "Скрижаль",
+    "animalTier": "engineer",
+    "artifactTier": "artisan",
+    "animalPoints": 2,
+    "artifactPoints": 1
+  },
+  {
+    "id": "e5",
+    "animal": "Орел",
+    "artifact": "Поделка",
+    "animalTier": "artisan",
+    "artifactTier": "engineer",
+    "animalPoints": 1,
+    "artifactPoints": 2
+  },
+  {
+    "id": "e6",
+    "animal": "Фенек",
+    "artifact": "Кольцо",
+    "animalTier": "artisan",
+    "artifactTier": "engineer",
+    "animalPoints": 1,
+    "artifactPoints": 2
+  },
+  {
+    "id": "e7",
+    "animal": "Медуза",
+    "artifact": "Свитки",
+    "animalTier": "engineer",
+    "artifactTier": "artisan",
+    "animalPoints": 2,
+    "artifactPoints": 1
+  },
+  {
+    "id": "e8",
+    "animal": "Лама",
+    "artifact": "Рукопись",
+    "animalTier": "artisan",
+    "artifactTier": "engineer",
+    "animalPoints": 1,
+    "artifactPoints": 2
+  },
+  {
+    "id": "e9",
+    "animal": "Пингвин",
+    "artifact": "Щит",
+    "animalTier": "engineer",
+    "artifactTier": "artisan",
+    "animalPoints": 2,
+    "artifactPoints": 1
+  },
+  {
+    "id": "e10",
+    "animal": "Медведь",
+    "artifact": "Сереб. монета",
+    "animalTier": "investor",
+    "artifactTier": "artisan",
+    "animalPoints": 3,
+    "artifactPoints": 1
+  },
+  {
+    "id": "e11",
+    "animal": "Павлин",
+    "artifact": "Боевой шлем",
+    "animalTier": "artisan",
+    "artifactTier": "investor",
+    "animalPoints": 1,
+    "artifactPoints": 3
+  },
+  {
+    "id": "e12",
+    "animal": "Удильщик",
+    "artifact": "Древняя монета",
+    "animalTier": "artisan",
+    "artifactTier": "investor",
+    "animalPoints": 1,
+    "artifactPoints": 3
+  },
+  {
+    "id": "e13",
+    "animal": "Скорпион",
+    "artifact": "Книга",
+    "animalTier": "investor",
+    "artifactTier": "artisan",
+    "animalPoints": 3,
+    "artifactPoints": 1
+  },
+  {
+    "id": "e14",
+    "animal": "Лось",
+    "artifact": "Амулет",
+    "animalTier": "engineer",
+    "artifactTier": "engineer",
+    "animalPoints": 2,
+    "artifactPoints": 2
+  },
+  {
+    "id": "e15",
+    "animal": "Ящерица",
+    "artifact": "Монумент",
+    "animalTier": "engineer",
+    "artifactTier": "engineer",
+    "animalPoints": 2,
+    "artifactPoints": 2
+  },
+  {
+    "id": "e16",
+    "animal": "Папугай",
+    "artifact": "Банер",
+    "animalTier": "engineer",
+    "artifactTier": "engineer",
+    "animalPoints": 2,
+    "artifactPoints": 2
+  },
+  {
+    "id": "e17",
+    "animal": "Тапир",
+    "artifact": "Том",
+    "animalTier": "investor",
+    "artifactTier": "engineer",
+    "animalPoints": 3,
+    "artifactPoints": 2
+  },
+  {
+    "id": "e18",
+    "animal": "Окапи",
+    "artifact": "Скелет",
+    "animalTier": "engineer",
+    "artifactTier": "investor",
+    "animalPoints": 2,
+    "artifactPoints": 3
+  },
+  {
+    "id": "e19",
+    "animal": "Черепаха",
+    "artifact": "Фолиант",
+    "animalTier": "engineer",
+    "artifactTier": "investor",
+    "animalPoints": 2,
+    "artifactPoints": 3
+  },
+  {
+    "id": "e20",
+    "animal": "Змея",
+    "artifact": "Череп",
+    "animalTier": "investor",
+    "artifactTier": "engineer",
+    "animalPoints": 3,
+    "artifactPoints": 2
+  },
+  {
+    "id": "e21",
+    "animal": "Тигр",
+    "artifact": "Шлем валькирии",
+    "animalTier": "investor",
+    "artifactTier": "investor",
+    "animalPoints": 3,
+    "artifactPoints": 3
+  }
+]
