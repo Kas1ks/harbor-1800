@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { CHAT_TEXT_LIMIT } from "@/game/social";
 import type { ChatMessage } from "@/game/types";
 
+const CHAT_EMOJI = ["😀", "😂", "👍", "👎", "❤️", "🎉", "👏", "🔥", "⚓", "🚢"];
+
 export function RoomChat({
   messages,
   seat,
@@ -25,6 +27,10 @@ export function RoomChat({
     if (!list) return;
     list.scrollTop = list.scrollHeight;
   }, [messages.length, lastId]);
+
+  function addEmoji(emoji: string) {
+    setText((current) => `${current}${emoji}`.slice(0, CHAT_TEXT_LIMIT));
+  }
 
   async function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -49,15 +55,31 @@ export function RoomChat({
       </div>
       {canSend ? (
         <form className="room-chat-form" onSubmit={submit}>
-          <input
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            maxLength={CHAT_TEXT_LIMIT}
-            placeholder="Сообщение"
-            aria-label="Сообщение в чат"
-            disabled={busy}
-          />
-          <button type="submit" disabled={busy || !text.trim()}>Отправить</button>
+          <div className="room-chat-emoji" role="group" aria-label="Смайлики">
+            {CHAT_EMOJI.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                className="room-chat-emoji-btn"
+                onClick={() => addEmoji(emoji)}
+                disabled={busy}
+                aria-label={`Добавить ${emoji}`}
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+          <div className="room-chat-compose">
+            <input
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              maxLength={CHAT_TEXT_LIMIT}
+              placeholder="Сообщение"
+              aria-label="Сообщение в чат"
+              disabled={busy}
+            />
+            <button type="submit" disabled={busy || !text.trim()}>Отправить</button>
+          </div>
         </form>
       ) : (
         <p className="room-chat-empty">Займите место, чтобы писать в чат.</p>

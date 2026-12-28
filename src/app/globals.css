@@ -1272,6 +1272,63 @@ button .stat { color: inherit; }
 .table-top-line .muted { margin: 0; }
 .table-title { margin: 0; font-size: 16px; }
 .table-turn { white-space: nowrap; }
+.table-turn.mine {
+  color: #f0d7a8;
+  font-weight: 700;
+}
+.chat-launch {
+  position: relative;
+  background: #173f47;
+  color: var(--paper);
+  border: 1px solid #2d555c;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.chat-launch.open {
+  background: var(--brass);
+  color: #1b140c;
+  border-color: var(--brass);
+}
+.chat-unread {
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #8d2d2d;
+  color: #fff4ee;
+  font-size: 11px;
+  line-height: 1;
+}
+.chat-launch.open .chat-unread {
+  background: #1b140c;
+  color: #f0d7a8;
+}
+.turn-notice {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transform: translateX(-50%);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #2a5a38;
+  color: #f4efe4;
+  box-shadow: 0 10px 24px rgba(8, 22, 26, 0.35);
+}
+.turn-notice button {
+  background: #f0d7a8;
+  color: #1b140c;
+  padding: 4px 10px;
+  font-size: 13px;
+}
 .objective-row {
   display: flex;
   gap: 8px;
@@ -1395,7 +1452,11 @@ button.objective-card {
   padding: 4px 8px;
   text-align: left;
 }
-.rival-chip.turn { outline: 2px solid var(--brass); }
+.rival-chip.turn {
+  border-color: #c9a15a;
+  background: #f8edd4;
+  box-shadow: inset 0 0 0 1px rgba(182, 132, 61, 0.35);
+}
 .rival-name { display: inline-flex; gap: 6px; align-items: baseline; font-size: 12px; text-align: left; flex: 0 0 auto; }
 .rival-turn {
   display: inline-block;
@@ -2721,6 +2782,29 @@ button.pay-need.done {
   transform: translateY(0);
   pointer-events: auto;
 }
+.chat-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 18;
+  height: min(100%, 520px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateY(calc(-100% - 16px));
+  transition: transform 280ms ease;
+  pointer-events: none;
+  box-shadow: 0 16px 32px rgba(8, 22, 26, 0.28);
+}
+.chat-drawer.open {
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.chat-drawer .room-chat {
+  flex: 1;
+  min-height: 0;
+}
 .market-drawer-head {
   display: flex;
   justify-content: space-between;
@@ -3019,6 +3103,7 @@ button.pay-need.done {
   .table-top-line .leave-launch { margin-left: auto; }
   .table-top-line .undo-launch + .leave-launch { margin-left: 0; }
   .table-top .table-title { display: none; }
+  .turn-notice { top: 8px; width: calc(100% - 16px); justify-content: space-between; }
   .objective-row { gap: 6px; }
   .objective-card { min-width: 118px; min-height: 108px; }
   .objective-card-face .icon { width: 32px; height: 32px; }
@@ -3524,6 +3609,24 @@ button.pay-need.done {
 .room-chat-line b { font-size: 12px; }
 .room-chat-line.mine b { color: #6a4a1c; }
 .room-chat-form {
+  display: grid;
+  gap: 6px;
+}
+.room-chat-emoji {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.room-chat-emoji-btn {
+  min-width: 32px;
+  padding: 4px 6px;
+  background: #efe4cf;
+  color: #1c2421;
+  border: 1px solid var(--line);
+  font-size: 16px;
+  line-height: 1;
+}
+.room-chat-compose {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 6px;

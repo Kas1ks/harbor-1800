@@ -28,6 +28,15 @@ import { planUpgrades, type WorkplacePick } from "@/game/upgrade";
 import { FestivalFx, useFestivalFx } from "@/components/table/festivalFx";
 import { useCardMotion } from "@/components/table/useCardMotion";
 import { roomAuthHeaders } from "@/lib/seatAuth";
+import { playTurnSfx, unlockSfx } from "@/lib/sfx";
+import { armTurnAlert, awayFromGame, clearTurnAlert, showTurnAlert } from "@/lib/turnAlert";
+import "@/app/lobby.css";
+
+function botLabel(count: number) {
+  if (count === 0) return "Без ботов";
+  if (count === 1) return "1 бот";
+  return `${count} бота`;
+}
 
 function tileLabel(tile: PlacedTile) {
   return INDUSTRY_BY_ID[tile.defId]?.name ?? SHIPYARD_BY_ID[tile.defId]?.name ?? SHIP_BY_ID[tile.defId]?.name ?? tile.defId;
@@ -96,8 +105,12 @@ export default function RoomPage() {
   const [shiftRecalls, setShiftRecalls] = useState<ShiftRecall[]>([]);
   const [joinName, setJoinName] = useState("Игрок");
   const [logOpen, setLogOpen] = useState(false);
-  const [sideTab, setSideTab] = useState<"log" | "chat">("log");
-  const [chatSeen, setChatSeen] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatSeenId, setChatSeenId] = useState(0);
+  const chatReady = useRef(false);
+  const wasMyTurn = useRef(false);
+  const myTurnRef = useRef(false);
+  const [turnNotice, setTurnNotice] = useState(false);
   const [copied, setCopied] = useState(false);
   const [serverNow, setServerNow] = useState(() => Date.now());
   const [receivedAt, setReceivedAt] = useState(() => Date.now());
@@ -128,6 +141,7 @@ export default function RoomPage() {
   const [lastRoundOpen, setLastRoundOpen] = useState(false);
 
   function leaveGame() {
+    if (!window.confirm("Выйти из партии?")) return;
     router.push("/");
   }
 
@@ -169,6 +183,17 @@ export default function RoomPage() {
   }, []);
 
   useEffect(() => {
+    unlockSfx();
+    const arm = () => armTurnAlert();
+    window.addEventListener("pointerdown", arm);
+    window.addEventListener("keydown", arm);
+    return () => {
+      window.removeEventListener("pointerdown", arm);
+      window.removeEventListener("keydown", arm);
+    };
+  }, []);
+
+  useEffect(() => {
     let stopped = false;
     async function loadCatalog() {
       try {
@@ -182,9 +207,16 @@ export default function RoomPage() {
     void loadCatalog();
     void refresh();
     const timer = window.setInterval(() => {
-      if (stopped || document.hidden) return;
+      if (stopped) return;
       void refresh();
     }, 1500);
+    const beat = URL.createObjectURL(new Blob([
+      "setInterval(() => postMessage(0), 1500);",
+    ], { type: "text/javascript" }));
+    const worker = new Worker(beat);
+    worker.onmessage = () => {
+      if (!stopped) void refresh();
+    };
     function onVisible() {
       if (!document.hidden) void refresh();
     }
@@ -192,6 +224,8 @@ export default function RoomPage() {
     return () => {
       stopped = true;
       window.clearInterval(timer);
+      worker.terminate();
+      URL.revokeObjectURL(beat);
       document.removeEventListener("visibilitychange", onVisible);
     };
     // refresh reads the latest seat key on every poll
@@ -360,6 +394,7 @@ export default function RoomPage() {
   const me = state?.players.find((p) => p.seat === seat) ?? null;
   useCardMotion(me, state?.phase ?? null);
   const myTurn = state?.phase === "playing" && state.current === seat;
+  myTurnRef.current = !!myTurn;
   const canMain = !!myTurn && !!state && canTakeMainAction(state);
   const selectedCell = me?.cells.find((item) => item.id === cell) ?? null;
   const inGame = !!state && state.phase !== "lobby" && !!me;
@@ -369,12 +404,72 @@ export default function RoomPage() {
     if (window.matchMedia("(max-width: 860px)").matches) setMobileTab("island");
   });
   const chatMessages = state?.chat ?? [];
-  const unreadChat = Math.max(0, chatMessages.length - chatSeen);
+  const lastChatId = chatMessages[chatMessages.length - 1]?.id ?? 0;
+  const unreadChat = chatOpen
+    ? 0
+    : chatMessages.filter((message) => message.id > chatSeenId && message.seat !== seat).length;
   const turnLimitSec = state?.turnLimitSec ?? 0;
 
   useEffect(() => {
-    if (sideTab === "chat" || !inGame) setChatSeen(chatMessages.length);
-  }, [sideTab, inGame, chatMessages.length]);
+    if (!chatReady.current) {
+      chatReady.current = true;
+      setChatSeenId(lastChatId);
+      return;
+    }
+    if (chatOpen || !inGame) setChatSeenId(lastChatId);
+  }, [chatOpen, inGame, lastChatId]);
+
+  useEffect(() => {
+    if (myTurn && !wasMyTurn.current) {
+      setTurnNotice(true);
+      playTurnSfx();
+      showTurnAlert();
+    }
+    if (!myTurn) {
+      setTurnNotice(false);
+      clearTurnAlert();
+    }
+    wasMyTurn.current = !!myTurn;
+  }, [myTurn]);
+
+  useEffect(() => {
+    if (!myTurn) {
+      document.title = "Гавань 1800";
+      return;
+    }
+    let flash = true;
+    const paint = () => {
+      document.title = awayFromGame() && flash ? "● Твой ход" : "Твой ход · Гавань 1800";
+      flash = !flash;
+    };
+    paint();
+    const timer = window.setInterval(paint, 1000);
+    function onBack() {
+      if (!awayFromGame()) clearTurnAlert();
+    }
+    function onAway() {
+      if (myTurnRef.current && awayFromGame()) showTurnAlert();
+    }
+    window.addEventListener("focus", onBack);
+    window.addEventListener("blur", onAway);
+    document.addEventListener("visibilitychange", onBack);
+    document.addEventListener("visibilitychange", onAway);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onBack);
+      window.removeEventListener("blur", onAway);
+      document.removeEventListener("visibilitychange", onBack);
+      document.removeEventListener("visibilitychange", onAway);
+      document.title = "Гавань 1800";
+      clearTurnAlert();
+    };
+  }, [myTurn]);
+
+  useEffect(() => {
+    if (!turnNotice) return;
+    const timer = window.setTimeout(() => setTurnNotice(false), 4200);
+    return () => window.clearTimeout(timer);
+  }, [turnNotice]);
 
   function act(action: GameAction) {
     return send({ type: "action", action });
@@ -655,6 +750,10 @@ export default function RoomPage() {
         setSupplyOpen(false);
         return;
       }
+      if (chatOpen) {
+        setChatOpen(false);
+        return;
+      }
       if (pendingPay || pendingCardUpgrade || pendingTuck || shiftOpen || viewingRival) return;
       if (marketOpen) setMarketOpen(false);
       if (cell) {
@@ -665,14 +764,14 @@ export default function RoomPage() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cell, marketOpen, pendingCardUpgrade, pendingPay, pendingShips.length, pendingTuck, saleNotice, selected.length, shiftOpen, supplyOpen, viewingRival]);
+  }, [cell, chatOpen, marketOpen, pendingCardUpgrade, pendingPay, pendingShips.length, pendingTuck, saleNotice, selected.length, shiftOpen, supplyOpen, viewingRival]);
 
   useEffect(() => {
     function onClick(event: MouseEvent) {
       if (pendingPay || pendingCardUpgrade || pendingTuck || shiftOpen || viewingRival) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
-      const keepCell = target.closest("[data-island-cell], #market-drawer, #supply-drawer, .market-launch, .supply-launch, .expand-remove, .pay-hud");
+      const keepCell = target.closest("[data-island-cell], #market-drawer, #supply-drawer, #chat-drawer, .market-launch, .supply-launch, .chat-launch, .expand-remove, .pay-hud");
       if (!keepCell && cell) {
         setCell("");
         if (pendingShips.length === 0) setRemoveUid("");
@@ -689,6 +788,7 @@ export default function RoomPage() {
     if (viewingRival) {
       setMarketOpen(false);
       setSupplyOpen(false);
+      setChatOpen(false);
     }
   }, [viewingRival]);
 
@@ -734,8 +834,145 @@ export default function RoomPage() {
 
   if (!state) return <main className="wrap"><p>Загрузка стола…</p>{error && <p>{error}</p>}</main>;
 
+  if (state.phase === "lobby") {
+    const humans = state.seats.filter((item) => item.filled && !item.isBot).length;
+    const bots = state.seats.filter((item) => item.filled && item.isBot).length;
+    const filled = state.seats.filter((item) => item.filled).length;
+    const openSeats = state.seats.length - filled;
+    const host = seat === state.hostSeat;
+    return (
+      <main className="lobby room-wait">
+        <div className="lobby-stage">
+          <header className="lobby-crest">
+            <p className="lobby-kicker">Создание игры</p>
+            <h1>Гавань <span>1800</span></h1>
+            <p className="lobby-crest-sub">Комната {code}</p>
+          </header>
+
+          <section className="lobby-panel">
+            <div className="room-wait-head">
+              <div>
+                <p className="room-wait-label">Код комнаты</p>
+                <strong className="room-wait-code">{code}</strong>
+              </div>
+              <div className="room-wait-head-actions">
+                <button type="button" className="room-wait-copy" onClick={() => void copyCode()}>
+                  {copied ? "Скопировано" : "Копировать"}
+                </button>
+                <button type="button" className="room-wait-leave" onClick={leaveGame}>Выйти</button>
+              </div>
+            </div>
+
+            <div className="room-wait-seats">
+              {state.seats.map((item) => (
+                <article key={item.seat} className={`room-wait-seat${item.filled ? " filled" : ""}${item.isBot ? " bot" : ""}`}>
+                  <span>Место {item.seat + 1}</span>
+                  <strong>{item.filled ? item.name : "Свободно"}</strong>
+                  <em>{item.filled ? (item.isBot ? "бот" : item.seat === state.hostSeat ? "создатель" : "игрок") : "для друга"}</em>
+                </article>
+              ))}
+            </div>
+
+            <div className="lobby-setup">
+              {host ? (
+                <label className="lobby-field">
+                  <span>Боты</span>
+                  <select
+                    value={bots}
+                    onChange={(event) => void send({ type: "bots", count: Number(event.target.value) })}
+                    aria-label="Число ботов"
+                  >
+                    {Array.from({ length: state.seats.length - humans + 1 }, (_, value) => (
+                      <option key={value} value={value}>{botLabel(value)}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <p className="room-wait-note">{botLabel(bots)}</p>
+              )}
+              {host ? (
+                <label className="lobby-field">
+                  <span>Таймер хода</span>
+                  <select
+                    value={turnLimitSec}
+                    onChange={(event) => void send({ type: "timer", seconds: Number(event.target.value) })}
+                    aria-label="Таймер хода"
+                  >
+                    {TURN_LIMITS.map((seconds) => (
+                      <option key={seconds} value={seconds}>{seconds ? turnLimitLabel(seconds) : "Без таймера"}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <p className="room-wait-note">Таймер хода: {turnLimitLabel(turnLimitSec)}</p>
+              )}
+            </div>
+
+            <p className="room-wait-hint">
+              {openSeats > 0
+                ? `Свободных мест: ${openSeats}. Пустые места не входят в партию.`
+                : "Все места заняты. Можно начинать партию."}
+            </p>
+
+            {host ? (
+              <button
+                type="button"
+                className="room-wait-start"
+                onClick={() => send({ type: "start" })}
+                disabled={filled < 2}
+              >
+                Начать партию
+              </button>
+            ) : (
+              <p className="room-wait-note">Ждём, пока создатель начнёт партию.</p>
+            )}
+            {host && filled < 2 && (
+              <p className="room-wait-hint">Для старта нужны хотя бы два игрока. Добавьте бота или дождитесь друга.</p>
+            )}
+
+            {seat === null && (
+              <div className="room-wait-join">
+                <input value={joinName} onChange={(e) => setJoinName(e.target.value)} aria-label="Имя" />
+                <button type="button" onClick={async () => {
+                  const key = currentSeatKey();
+                  try {
+                    const res = await fetch(`/api/rooms/${code}`, {
+                      method: "POST",
+                      headers: { "content-type": "application/json", ...roomAuthHeaders(key) },
+                      body: JSON.stringify({ type: "join", name: joinName, seatKey: key || undefined }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) return setError(data.error ?? "Не удалось занять место");
+                    localStorage.setItem(`seat-${code}`, data.seatKey);
+                    sessionStorage.setItem(`seat-${code}`, data.seatKey);
+                    versionRef.current = 0;
+                    refresh();
+                  } catch {
+                    setError("Связь пропала");
+                  }
+                }}>Занять свободное место</button>
+              </div>
+            )}
+
+            {error && <p className="lobby-error" role="alert">{error}</p>}
+
+            <section className="room-wait-chat">
+              <h2>Чат</h2>
+              <RoomChat
+                messages={chatMessages}
+                seat={seat}
+                canSend={seat !== null}
+                onSend={sendChat}
+              />
+            </section>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
   return (
-    <main className={inGame ? `table-shell${viewingRival ? " viewing-rival" : ""}${marketOpen ? " market-open" : ""}${supplyOpen ? " supply-open" : ""}` : "wrap"}>
+    <main className={inGame ? `table-shell${viewingRival ? " viewing-rival" : ""}${marketOpen ? " market-open" : ""}${supplyOpen ? " supply-open" : ""}${chatOpen ? " chat-open" : ""}` : "wrap"}>
       <section className={inGame ? "table-top" : "hero"}>
         {inGame ? (
           <>
@@ -747,12 +984,14 @@ export default function RoomPage() {
                 </button>
               </p>
               <h1 className="table-title">Гавань 1800</h1>
-              <div className="muted table-turn">
+              <div className={`muted table-turn${myTurn ? " mine" : ""}`}>
                 {state.phase === "finished"
                   ? "Партия окончена"
                   : state.phase === "scoring"
                     ? "Подсчёт экспедиций"
-                    : state.finalRound
+                    : myTurn
+                      ? "Твой ход"
+                      : state.finalRound
                     ? `Последний круг · Ход: ${state.players[state.current]?.name}`
                     : state.endTriggeredBy !== null
                       ? `Фейерверк · доигрывается круг · Ход: ${state.players[state.current]?.name}`
@@ -791,6 +1030,7 @@ export default function RoomPage() {
                     return;
                   }
                   if (marketOpen) closeMarket();
+                  setChatOpen(false);
                   setSupplyOpen(true);
                 }}
               >
@@ -807,6 +1047,7 @@ export default function RoomPage() {
                     if (marketOpen) closeMarket();
                     else {
                       setSupplyOpen(false);
+                      setChatOpen(false);
                       setMarketOpen(true);
                     }
                   }}
@@ -814,6 +1055,24 @@ export default function RoomPage() {
                   Рынок
                 </button>
               )}
+              <button
+                type="button"
+                className={`chat-launch${chatOpen ? " open" : ""}${unreadChat > 0 ? " unread" : ""}`}
+                aria-expanded={chatOpen}
+                aria-controls="chat-drawer"
+                onClick={() => {
+                  if (chatOpen) {
+                    setChatOpen(false);
+                    return;
+                  }
+                  closeMarket();
+                  setSupplyOpen(false);
+                  setChatOpen(true);
+                }}
+              >
+                Чат
+                {unreadChat > 0 && <span className="chat-unread">{unreadChat}</span>}
+              </button>
             </div>
           </>
         ) : (
@@ -828,81 +1087,12 @@ export default function RoomPage() {
               <h1>Гавань 1800</h1>
             </div>
             <div className="row">
-              <div className="muted">{state.phase === "lobby" ? "Ожидание" : state.phase === "scoring" ? "Подсчёт экспедиций" : "Партия окончена"}</div>
+              <div className="muted">{state.phase === "scoring" ? "Подсчёт экспедиций" : "Партия окончена"}</div>
               {seat === state.hostSeat && canHostUndo && (
                 <button type="button" className="undo-launch" onClick={hostUndo}>Откатить</button>
               )}
               <button type="button" onClick={leaveGame}>Выйти</button>
             </div>
-          </div>
-        )}
-        {state.phase === "lobby" && (
-          <div className="room-lobby">
-            <div className="room-seats">
-              {state.seats.map((s) => (
-                <span key={s.seat} className={`room-seat${s.filled ? " filled" : ""}`}>
-                  {s.filled ? (s.isBot ? `${s.name} · бот` : s.name) : "свободно"}
-                </span>
-              ))}
-            </div>
-            <div className="row">
-              {seat === state.hostSeat ? (
-                <label className="room-timer-pick">
-                  Боты
-                  <select
-                    value={state.seats.filter((item) => item.filled && item.isBot).length}
-                    onChange={(event) => void send({ type: "bots", count: Number(event.target.value) })}
-                    aria-label="Число ботов"
-                  >
-                    {Array.from({ length: state.seats.length - state.seats.filter((item) => item.filled && !item.isBot).length + 1 }, (_, value) => (
-                      <option key={value} value={value}>{value === 0 ? "Без ботов" : value === 1 ? "1 бот" : `${value} бота`}</option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <span className="muted">
-                  {state.seats.some((item) => item.filled && item.isBot)
-                    ? `Боты: ${state.seats.filter((item) => item.filled && item.isBot).length}`
-                    : "Без ботов"}
-                </span>
-              )}
-              {seat === state.hostSeat ? (
-                <label className="room-timer-pick">
-                  Таймер хода
-                  <select
-                    value={turnLimitSec}
-                    onChange={(event) => void send({ type: "timer", seconds: Number(event.target.value) })}
-                    aria-label="Таймер хода"
-                  >
-                    {TURN_LIMITS.map((seconds) => (
-                      <option key={seconds} value={seconds}>{seconds ? turnLimitLabel(seconds) : "Без таймера"}</option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <span className="muted">Таймер хода: {turnLimitLabel(turnLimitSec)}</span>
-              )}
-              {seat === state.hostSeat && (
-                <button
-                  onClick={() => send({ type: "start" })}
-                  disabled={state.seats.filter((item) => item.filled).length < 2}
-                >
-                  Начать
-                </button>
-              )}
-            </div>
-            {seat === state.hostSeat && state.seats.filter((item) => item.filled).length < 2 && (
-              <p className="muted">Для старта нужны хотя бы два игрока. Добавьте бота или дождитесь друга.</p>
-            )}
-            <section className="panel room-lobby-chat">
-              <h2>Чат</h2>
-              <RoomChat
-                messages={chatMessages}
-                seat={seat}
-                canSend={seat !== null}
-                onSend={sendChat}
-              />
-            </section>
           </div>
         )}
         {error && <p className="error">{error}</p>}
@@ -941,7 +1131,7 @@ export default function RoomPage() {
         </div>
       )}
 
-      {state.phase !== "lobby" && !me && <p className="panel" style={{ marginTop: 14 }}>Стол открыт, но ваше место не найдено. Займите свободное место или откройте комнату с того же браузера, где начинали партию.</p>}
+      {!me && <p className="panel" style={{ marginTop: 14 }}>Стол открыт, но ваше место не найдено. Займите свободное место или откройте комнату с того же браузера, где начинали партию.</p>}
 
       {saleNotice && (
         <div className="sale-overlay" role="dialog" aria-modal="true" aria-labelledby="sale-title" onClick={() => setSaleNotice(null)}>
@@ -1161,26 +1351,12 @@ export default function RoomPage() {
 
           <aside className="table-log panel">
             <div className="log-head">
-              <div className="log-tabs">
-                <button type="button" className={sideTab === "log" ? "active" : ""} onClick={() => { setSideTab("log"); setLogOpen(true); }}>Журнал</button>
-                <button type="button" className={sideTab === "chat" ? "active" : ""} onClick={() => { setSideTab("chat"); setLogOpen(true); }}>
-                  Чат{unreadChat > 0 && sideTab !== "chat" ? ` · ${unreadChat}` : ""}
-                </button>
-              </div>
+              <h2>Журнал</h2>
               <button type="button" className="log-toggle" onClick={() => setLogOpen((open) => !open)}>
                 {logOpen ? "Свернуть" : "Открыть"}
               </button>
             </div>
-            {sideTab === "log" ? (
-              <div className="log">{state.log.slice().reverse().map((line, i) => <div key={i}>{line}</div>)}</div>
-            ) : (
-              <RoomChat
-                messages={chatMessages}
-                seat={seat}
-                canSend={seat !== null}
-                onSend={sendChat}
-              />
-            )}
+            <div className="log">{state.log.slice().reverse().map((line, i) => <div key={i}>{line}</div>)}</div>
           </aside>
 
           <section className="table-hand panel">
@@ -1315,10 +1491,11 @@ export default function RoomPage() {
         </div>
 
           <div
-            className={`market-overlay${marketOpen || supplyOpen ? " open" : ""}`}
+            className={`market-overlay${marketOpen || supplyOpen || chatOpen ? " open" : ""}`}
             onClick={() => {
               closeMarket();
               setSupplyOpen(false);
+              setChatOpen(false);
             }}
           />
           <section
@@ -1373,6 +1550,30 @@ export default function RoomPage() {
               }}
             />
           </section>
+          <section
+            id="chat-drawer"
+            className={`chat-drawer panel${chatOpen ? " open" : ""}`}
+            aria-hidden={!chatOpen}
+            inert={!chatOpen}
+          >
+            <div className="market-drawer-head">
+              <h2>Чат</h2>
+              <button type="button" className="market-close" onClick={() => setChatOpen(false)}>Закрыть</button>
+            </div>
+            <RoomChat
+              messages={chatMessages}
+              seat={seat}
+              canSend={seat !== null}
+              onSend={sendChat}
+            />
+          </section>
+        </div>
+      )}
+
+      {turnNotice && myTurn && (
+        <div className="turn-notice" role="status" aria-live="assertive">
+          <strong>Твой ход</strong>
+          <button type="button" onClick={() => setTurnNotice(false)}>Понятно</button>
         </div>
       )}
 

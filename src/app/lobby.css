@@ -422,6 +422,153 @@ body:has(.lobby) {
   }
 }
 
+.room-wait .lobby-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.room-wait-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.room-wait-label {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #cbb892;
+}
+
+.room-wait-code {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-lobby-display), "Palatino Linotype", Palatino, serif;
+  font-size: 32px;
+  letter-spacing: 0.16em;
+  color: #f3e2b8;
+}
+
+.room-wait-head-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.room-wait-copy,
+.room-wait-leave,
+.room-wait-join button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+.room-wait-copy,
+.room-wait-start {
+  color: #2a1c0c;
+  background: linear-gradient(180deg, #e2c27a, #b6843d);
+  border: 1px solid #f0d7a8;
+}
+
+.room-wait-leave {
+  color: #f7edd6;
+  background: rgba(12, 28, 36, 0.88);
+  border: 1px solid #d7b56a;
+}
+
+.room-wait-seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.room-wait-seat {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(215, 181, 106, 0.45);
+  background: rgba(6, 12, 16, 0.72);
+  color: #d5c7ae;
+}
+
+.room-wait-seat.filled {
+  border-color: #d7b56a;
+  background: #173f47;
+  color: #f7edd6;
+}
+
+.room-wait-seat span,
+.room-wait-seat em {
+  font-size: 12px;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.room-wait-seat strong {
+  font-size: 18px;
+}
+
+.room-wait-note,
+.room-wait-hint {
+  margin: 0;
+  color: #d5c7ae;
+  line-height: 1.4;
+}
+
+.room-wait-start {
+  min-height: 48px;
+  width: 100%;
+  font-size: 18px;
+  border-radius: 10px;
+}
+
+.room-wait-join {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+
+.room-wait-join input {
+  min-height: 42px;
+  padding: 8px 12px;
+  color: #2a2418;
+  background: #f4efe4;
+  border: 1px solid #cbb892;
+  border-radius: 8px;
+}
+
+.room-wait-chat {
+  padding: 12px;
+  background: #f4efe4;
+  color: #1c2421;
+  border-radius: 12px;
+}
+
+.room-wait-chat h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-lobby-display), "Palatino Linotype", Palatino, serif;
+  color: #6a4a1c;
+}
+
+.room-wait-chat .room-chat {
+  min-height: 220px;
+}
+
+@media (max-width: 720px) {
+  .room-wait-code {
+    font-size: 26px;
+  }
+
+  .room-wait-join {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lobby-mode {
     transition: none;

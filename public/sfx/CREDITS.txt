@@ -27,6 +27,10 @@ Five short mixes, played in shuffled order, from:
 - Applause about 25-50 people #3, Joseph SARDIN, BigSoundBank, CC0
   https://bigsoundbank.com/applause-about-25-50-people-3-s0814.html
 
+Turn notice
+- Ship Bell Two Chimes, Sojan, Freesound, CC0
+  https://freesound.org/s/353232/
+
 Construction
 Industry workshops, saw and hammer, about 1.5 seconds:
 - Saw, Joseph SARDIN, BigSoundBank, CC0
@@ -40,4 +44,4 @@ Ships, splash, about 1 second:
 - Splash, small #6, Joseph SARDIN, BigSoundBank, CC0
   https://bigsoundbank.com/splash-small-6-s1534.html
 
-To use your own files, replace the matching WAV in this folder. Island clips are about 2 to 3 seconds. Festival clips are festival.wav and festival-2.wav through festival-5.wav. Card clips are about 1 second, except the deal shuffle. Construction clips are construct-industry.wav, construct-yard.wav, and construct-ship.wav.
+To use your own files, replace the matching WAV in this folder. Island clips are about 2 to 3 seconds. Festival clips are festival.wav and festival-2.wav through festival-5.wav. Card clips are about 1 second, except the deal shuffle. Construction clips are construct-industry.wav, construct-yard.wav, and construct-ship.wav. The turn notice is turn-bell.wav.

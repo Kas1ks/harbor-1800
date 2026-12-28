@@ -35,6 +35,7 @@ const clips = {
   constructIndustry: { src: "/sfx/construct-industry.wav", volume: 0.42 },
   constructYard: { src: "/sfx/construct-yard.wav", volume: 0.4 },
   constructShip: { src: "/sfx/construct-ship.wav", volume: 0.4 },
+  turnBell: { src: "/sfx/turn-bell.wav", volume: 0.294 },
 } as const;
 
 type ClipKey = keyof typeof clips;
@@ -99,15 +100,57 @@ function preloadSamples() {
   sampleAudio("newWorld");
 }
 
+let turnBellAudio: HTMLAudioElement | null = null;
+let turnBellPrimed = false;
+let turnBellPriming = false;
+
+function turnBellSample() {
+  if (typeof window === "undefined") return null;
+  if (!turnBellAudio) {
+    turnBellAudio = new Audio(clips.turnBell.src);
+    turnBellAudio.preload = "auto";
+  }
+  return turnBellAudio;
+}
+
+function primeTurnBell() {
+  if (turnBellPrimed) return;
+  const audio = turnBellSample();
+  if (!audio) return;
+  turnBellPrimed = true;
+  turnBellPriming = true;
+  audio.volume = 0;
+  const restore = () => {
+    if (!turnBellPriming) return;
+    turnBellPriming = false;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.volume = clips.turnBell.volume;
+  };
+  try {
+    const pending = audio.play();
+    if (pending) void pending.then(restore).catch(() => {
+      turnBellPrimed = false;
+      restore();
+    });
+    else restore();
+  } catch {
+    turnBellPrimed = false;
+    restore();
+  }
+}
+
 export function unlockSfx() {
   if (typeof window === "undefined" || unlocked) return;
   const resume = () => {
     const context = audioContext();
     if (context?.state === "suspended") void context.resume();
+    primeTurnBell();
   };
   window.addEventListener("pointerdown", resume);
   window.addEventListener("keydown", resume);
   preloadSamples();
+  turnBellSample();
   void loadClips();
   unlocked = true;
 }
@@ -498,6 +541,67 @@ function nextFestivalClip() {
 export function playFestivalSfx(loud = true) {
   const key = nextFestivalClip();
   playClipSoon(key, loud ? clips[key].volume : clips[key].volume * 0.55, 0, () => playFestivalSynth(loud));
+}
+
+function shipBell(context: AudioContext, dest: AudioNode, when: number, peak: number) {
+  const strike = context.createBufferSource();
+  strike.buffer = noiseBuffer(context, 0.04);
+  const strikeFilter = context.createBiquadFilter();
+  strikeFilter.type = "highpass";
+  strikeFilter.frequency.value = 1800;
+  const strikeGain = envGain(context, when, peak * 0.35, 0.002, 0.035);
+  strike.connect(strikeFilter).connect(strikeGain).connect(dest);
+  strike.start(when);
+  strike.stop(when + 0.05);
+
+  const partials = [
+    { freq: 784, gain: 1, decay: 0.95 },
+    { freq: 1176, gain: 0.42, decay: 0.72 },
+    { freq: 1568, gain: 0.28, decay: 0.55 },
+    { freq: 2090, gain: 0.16, decay: 0.38 },
+    { freq: 2630, gain: 0.1, decay: 0.26 },
+  ];
+  for (const partial of partials) {
+    const tone = context.createOscillator();
+    tone.type = "sine";
+    tone.frequency.setValueAtTime(partial.freq, when);
+    tone.frequency.exponentialRampToValueAtTime(partial.freq * 0.992, when + partial.decay);
+    const gain = envGain(context, when, peak * partial.gain, 0.004, partial.decay);
+    tone.connect(gain).connect(dest);
+    tone.start(when);
+    tone.stop(when + partial.decay + 0.04);
+  }
+}
+
+function playTurnSynth() {
+  const context = audioContext();
+  if (!context) return;
+  if (context.state === "suspended") void context.resume();
+  const master = context.createGain();
+  master.gain.value = 0.238;
+  master.connect(context.destination);
+  const start = context.currentTime + 0.02;
+  shipBell(context, master, start, 0.196);
+  shipBell(context, master, start + 0.42, 0.168);
+}
+
+export function playTurnSfx() {
+  const audio = turnBellSample();
+  const fallback = () => playClipSoon("turnBell", clips.turnBell.volume, 0, playTurnSynth);
+  if (!audio) {
+    fallback();
+    return;
+  }
+  try {
+    turnBellPriming = false;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.volume = clips.turnBell.volume;
+    const pending = audio.play();
+    if (pending) void pending.catch(fallback);
+  } catch {
+    fallback();
+  }
 }
 
 function sawStroke(context: AudioContext, dest: AudioNode, when: number, seconds: number, peak: number) {
