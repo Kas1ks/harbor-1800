@@ -133,7 +133,7 @@ export function parseGameAction(raw: unknown): GameAction {
     case "swap":
       return { type: "swap", cardUids: asStringList(raw.cardUids, "карты") };
     case "play":
-      return { type: "play", cardUid: asString(raw.cardUid, "карта"), pay: parsePay(raw.pay) };
+      return { type: "play", cardUid: asString(raw.cardUid, "карта"), pay: parsePay(raw.pay), choice: parseChoice(raw.choice) };
     case "activate":
       return { type: "activate", cardUid: asString(raw.cardUid, "карта"), choice: parseChoice(raw.choice) };
     case "hire": {

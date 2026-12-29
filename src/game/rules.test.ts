@@ -82,6 +82,10 @@ throws(
 );
 throws(() => parseGameAction({ type: "expandShips", ships: "trade1" }), "битое действие не проходит разбор");
 assert(parseGameAction({ type: "festival" }).type === "festival", "известное действие разбирается");
+{
+  const playTuck = parseGameAction({ type: "play", cardUid: "a0", pay: {}, choice: { tuck: ["b0"] } });
+  assert(playTuck.type === "play" && playTuck.choice?.tuck?.join() === "b0", "розыгрыш карты сброса сохраняет выбранные карты");
+}
 assert(parseGameAction({ type: "scoreExpeditions", picks: [{ index: 0, half: "animal" }] }).type === "scoreExpeditions", "выбор экспедиций разбирается");
 throws(() => parseGameAction({ type: "scoreExpeditions", picks: [{ index: 0, half: "ship" }] }), "битый выбор экспедиции не проходит разбор");
 

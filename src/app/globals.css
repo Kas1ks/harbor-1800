@@ -1255,7 +1255,8 @@ button .stat { color: inherit; }
   flex: 0 0 auto;
 }
 .market-launch,
-.supply-launch {
+.supply-launch,
+.objectives-launch {
   background: #173f47;
   color: var(--paper);
   border: 1px solid #2d555c;
@@ -1264,7 +1265,8 @@ button .stat { color: inherit; }
   font-weight: 700;
 }
 .market-launch.open,
-.supply-launch.open {
+.supply-launch.open,
+.objectives-launch.open {
   background: var(--brass);
   color: #1b140c;
   border-color: var(--brass);
@@ -2782,6 +2784,30 @@ button.pay-need.done {
   transform: translateY(0);
   pointer-events: auto;
 }
+.objectives-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 18;
+  height: auto;
+  max-height: min(100%, 420px);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  transform: translateY(calc(-100% - 16px));
+  transition: transform 280ms ease;
+  pointer-events: none;
+  box-shadow: 0 16px 32px rgba(8, 22, 26, 0.28);
+}
+.objectives-drawer.open {
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.objectives-drawer .objective-row {
+  flex-wrap: wrap;
+  overflow: visible;
+}
 .chat-drawer {
   position: absolute;
   left: 0;
@@ -3398,7 +3424,6 @@ button.pay-need.done {
     gap: 0;
   }
   .table-shell.viewing-rival .table-top,
-  .table-shell.viewing-rival .objective-row,
   .table-shell.viewing-rival .table-tabs {
     display: none;
   }
@@ -3441,7 +3466,8 @@ button.pay-need.done {
   .market-drawer {
     height: min(100%, calc(100dvh - 120px));
   }
-  .supply-drawer {
+  .supply-drawer,
+  .objectives-drawer {
     max-height: min(100%, calc(100dvh - 120px));
   }
   .table-top-line { flex-wrap: wrap; }
@@ -3456,6 +3482,7 @@ button.pay-need.done {
   .market-overlay,
   .market-drawer,
   .supply-drawer,
+  .objectives-drawer,
   .cell,
   .industry-workplace {
     transition: none;

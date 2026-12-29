@@ -1,4 +1,5 @@
 import { chooseBotAction, runBots } from "./bot";
+import { CARD_BY_ID } from "./data";
 import { applyAction, createLobby, fillSeat, startGame } from "./engine";
 import type { GameState, PlayerState } from "./types";
 import { assert, finish } from "./assert";
@@ -45,6 +46,17 @@ const tuckState = fresh(41);
   assert(action.type === "activate" && action.cardUid === "tuck-card", "бот сначала активирует карту");
   assert(action.type === "activate" && action.choice?.tuck?.includes("b0") && action.choice.tuck.includes("b2"), "бот убирает слабые карты");
   assert(action.type === "activate" && !action.choice?.tuck?.includes("a15"), "бот оставляет дорогую карту");
+}
+
+const playTuckState = fresh(45);
+{
+  const player = playerOf(playTuckState);
+  player.hand = ["a0", "a15", "b0", "b2"];
+  player.freeGoods = [...(CARD_BY_ID.a0?.costGoods ?? [])];
+  const action = chooseBotAction(playTuckState);
+  assert(action.type === "play" && action.cardUid === "a0", "бот разыгрывает карту сброса");
+  assert(action.type === "play" && action.choice?.tuck?.includes("b0") === true && action.choice.tuck.includes("b2"), "бот сбрасывает слабые карты вместе с розыгрышем");
+  assert(action.type === "play" && !action.choice?.tuck?.includes("a15"), "бот не сбрасывает дорогую карту при розыгрыше");
 }
 
 const newWorldState = fresh(42);

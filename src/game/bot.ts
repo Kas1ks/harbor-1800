@@ -288,11 +288,18 @@ function cardKeep(state: GameState, p: PlayerState, id: string, payable = playab
   return score;
 }
 
-function weakestCards(state: GameState, p: PlayerState, count: number): string[] {
+function weakestCards(state: GameState, p: PlayerState, count: number, hand = p.hand): string[] {
   const payable = playable(state, p);
-  return [...p.hand]
+  return [...hand]
     .sort((a, b) => cardKeep(state, p, a, payable) - cardKeep(state, p, b, payable) || a.localeCompare(b))
     .slice(0, count);
+}
+
+function tuckOnPlay(state: GameState, p: PlayerState, card: CardDef): string[] {
+  if (card.effect.type !== "tuck") return [];
+  const remaining = p.hand.filter((id) => id !== card.id);
+  const keep = Math.max(0, remaining.length - 1);
+  return weakestCards(state, p, Math.min(card.effect.count, keep), remaining);
 }
 
 function objectiveIndustryIds(state: GameState): string[] {
@@ -785,7 +792,9 @@ function mainCandidates(state: GameState, p: PlayerState): GameAction[] {
   const payable = playable(state, p);
   for (const card of payable) {
     if (!keepsExplore(state, p, card, payable.length)) continue;
-    actions.push({ type: "play", cardUid: card.id, pay: {} });
+    actions.push(card.effect.type === "tuck"
+      ? { type: "play", cardUid: card.id, pay: {}, choice: { tuck: tuckOnPlay(state, p, card) } }
+      : { type: "play", cardUid: card.id, pay: {} });
   }
   const industry = buildIndustry(state, p);
   if (industry) actions.push(industry);

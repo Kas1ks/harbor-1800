@@ -1190,7 +1190,7 @@ export function applyAction(state: GameState, seat: number, action: GameAction):
       break;
     case "play":
       requireMainAction(next);
-      playCard(next, p, action.cardUid, action.pay);
+      playCard(next, p, action.cardUid, action.pay, action.choice);
       finishMain(next);
       break;
     case "hire":
@@ -1282,7 +1282,7 @@ function swapCards(state: GameState, p: PlayerState, cardUids: string[]) {
   note(state, `${p.name} меняет карты`);
 }
 
-function playCard(state: GameState, p: PlayerState, cardUid: string, pay: PayChoice) {
+function playCard(state: GameState, p: PlayerState, cardUid: string, pay: PayChoice, choice?: EffectChoice) {
   const index = p.hand.indexOf(cardUid);
   if (index < 0) throw new Error("Карты нет на руке");
   const def = CARD_BY_ID[cardUid];
@@ -1306,11 +1306,11 @@ function playCard(state: GameState, p: PlayerState, cardUid: string, pay: PayCho
     goods: [],
   });
   note(state, `${p.name} разыгрывает «${def.name}»`);
-  if (activatesOnPlay(def.effect)) activateCard(state, p, playedUid);
+  if (activatesOnPlay(def.effect)) activateCard(state, p, playedUid, choice);
 }
 
 function activatesOnPlay(effect: CardEffect): boolean {
-  return effect.type === "tokens" || effect.type === "goldTrade" || effect.type === "expedition";
+  return effect.type === "tokens" || effect.type === "goldTrade" || effect.type === "expedition" || effect.type === "tuck";
 }
 
 function gainCubes(state: GameState, p: PlayerState, cubes: Partial<Record<Tier, number>>) {

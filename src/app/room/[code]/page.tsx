@@ -117,6 +117,7 @@ export default function RoomPage() {
   const timeoutSent = useRef(0);
   const [supplyOpen, setSupplyOpen] = useState(false);
   const [marketOpen, setMarketOpen] = useState(false);
+  const [objectivesOpen, setObjectivesOpen] = useState(false);
   const [rivalSeat, setRivalSeat] = useState<number | null>(null);
   const [mobileTab, setMobileTab] = useState<TableTab>("island");
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -125,7 +126,7 @@ export default function RoomPage() {
   const [pay, setPay] = useState<PayChoice>(EMPTY_PAY);
   const [upgradePicks, setUpgradePicks] = useState<WorkplacePick[]>([]);
   const [pendingCardUpgrade, setPendingCardUpgrade] = useState<{ cardUid: string; tiers: Tier[] } | null>(null);
-  const [pendingTuck, setPendingTuck] = useState<{ source: "card" | "objective"; id: string; count: number; name: string; required: boolean } | null>(null);
+  const [pendingTuck, setPendingTuck] = useState<{ source: "card" | "objective" | "play"; id: string; count: number; name: string; required: boolean; pay?: PayChoice } | null>(null);
   const [tuckPicks, setTuckPicks] = useState<string[]>([]);
   const [actionNonce, setActionNonce] = useState(0);
   const [scoreOpen, setScoreOpen] = useState(false);
@@ -297,6 +298,7 @@ export default function RoomPage() {
       setSelected([]);
       setActionsOpen(false);
       setMarketOpen(false);
+      setObjectivesOpen(false);
       if (payCloseTimer.current != null) {
         window.clearTimeout(payCloseTimer.current);
         payCloseTimer.current = null;
@@ -488,6 +490,7 @@ export default function RoomPage() {
     if (state && needsWorkerPay(actionNeed(state, action))) {
       setActionsOpen(false);
       setMarketOpen(false);
+      setObjectivesOpen(false);
       setPay(EMPTY_PAY);
       setUpgradePicks([]);
       setPendingCardUpgrade(null);
@@ -495,7 +498,28 @@ export default function RoomPage() {
       setMobileTab("island");
       return;
     }
+    if (action.type === "play" && beginPlayTuck(action.cardUid, action.pay)) return;
     return act(action);
+  }
+
+  function beginPlayTuck(cardUid: string, pay: PayChoice) {
+    if (!me) return false;
+    const def = CARD_BY_ID[cardUid];
+    if (def?.effect.type !== "tuck") return false;
+    const rest = me.hand.filter((id) => id !== cardUid);
+    if (rest.length === 0) {
+      void act({ type: "play", cardUid, pay, choice: { tuck: [] } });
+      return true;
+    }
+    setActionsOpen(false);
+    setMarketOpen(false);
+    setObjectivesOpen(false);
+    setPendingPay(null);
+    setPay(EMPTY_PAY);
+    setPendingTuck({ source: "play", id: cardUid, count: def.effect.count, name: def.name, required: false, pay });
+    setTuckPicks([]);
+    setMobileTab("hand");
+    return true;
   }
 
   function clearBoardPick() {
@@ -508,6 +532,13 @@ export default function RoomPage() {
     clearBoardPick();
   }
 
+  function closeDrawers() {
+    closeMarket();
+    setSupplyOpen(false);
+    setChatOpen(false);
+    setObjectivesOpen(false);
+  }
+
   function selectCell(id: string) {
     if (pendingPay || pendingCardUpgrade || pendingTuck || shiftOpen) return;
     if (cell === id) {
@@ -518,6 +549,8 @@ export default function RoomPage() {
     setCell(id);
     if (id && myTurn && !viewingRival) {
       setSupplyOpen(false);
+      setChatOpen(false);
+      setObjectivesOpen(false);
       setMarketOpen(true);
     }
   }
@@ -546,11 +579,13 @@ export default function RoomPage() {
     if (!objective?.effect || objective.kind.type === "exploreAsTrade") return;
     if (state.usedObjectives.includes(id)) return;
     if (objective.kind.type === "tuck") {
+      setObjectivesOpen(false);
       setPendingTuck({ source: "objective", id, count: 1, name: objective.name, required: true });
       setTuckPicks(selected.slice(0, 1));
       setMobileTab("hand");
       return;
     }
+    setObjectivesOpen(false);
     requestAct({ type: "objective", objectiveId: id, pay: {} });
   }
 
@@ -637,6 +672,7 @@ export default function RoomPage() {
 
   function toggleTuckCard(id: string) {
     if (!pendingTuck) return;
+    if (pendingTuck.source === "play" && id === pendingTuck.id) return;
     setTuckPicks((current) => {
       if (current.includes(id)) return current.filter((item) => item !== id);
       if (current.length >= pendingTuck.count) return current;
@@ -652,6 +688,10 @@ export default function RoomPage() {
   function confirmTuck() {
     if (!pendingTuck) return;
     if (pendingTuck.required && tuckPicks.length !== pendingTuck.count) return;
+    if (pendingTuck.source === "play") {
+      void act({ type: "play", cardUid: pendingTuck.id, pay: pendingTuck.pay ?? {}, choice: { tuck: tuckPicks } });
+      return;
+    }
     if (pendingTuck.source === "card") {
       void act({ type: "activate", cardUid: pendingTuck.id, choice: { tuck: tuckPicks } });
       return;
@@ -750,6 +790,10 @@ export default function RoomPage() {
         setSupplyOpen(false);
         return;
       }
+      if (objectivesOpen) {
+        setObjectivesOpen(false);
+        return;
+      }
       if (chatOpen) {
         setChatOpen(false);
         return;
@@ -764,20 +808,20 @@ export default function RoomPage() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cell, chatOpen, marketOpen, pendingCardUpgrade, pendingPay, pendingShips.length, pendingTuck, saleNotice, selected.length, shiftOpen, supplyOpen, viewingRival]);
+  }, [cell, chatOpen, marketOpen, objectivesOpen, pendingCardUpgrade, pendingPay, pendingShips.length, pendingTuck, saleNotice, selected.length, shiftOpen, supplyOpen, viewingRival]);
 
   useEffect(() => {
     function onClick(event: MouseEvent) {
       if (pendingPay || pendingCardUpgrade || pendingTuck || shiftOpen || viewingRival) return;
       const target = event.target;
       if (!(target instanceof Element)) return;
-      const keepCell = target.closest("[data-island-cell], #market-drawer, #supply-drawer, #chat-drawer, .market-launch, .supply-launch, .chat-launch, .expand-remove, .pay-hud");
+      const keepCell = target.closest("[data-island-cell], #market-drawer, #supply-drawer, #objectives-drawer, #chat-drawer, .market-launch, .supply-launch, .objectives-launch, .chat-launch, .expand-remove, .pay-hud");
       if (!keepCell && cell) {
         setCell("");
         if (pendingShips.length === 0) setRemoveUid("");
         if (marketOpen) setMarketOpen(false);
       }
-      const keepHand = target.closest("[data-hand-card], .table-actions, .action-popup, .objective-row, .pay-hud");
+      const keepHand = target.closest("[data-hand-card], .table-actions, .action-popup, .objective-row, #objectives-drawer, .pay-hud");
       if (!keepHand && selected.length > 0) setSelected([]);
     }
     document.addEventListener("click", onClick);
@@ -789,6 +833,7 @@ export default function RoomPage() {
       setMarketOpen(false);
       setSupplyOpen(false);
       setChatOpen(false);
+      setObjectivesOpen(false);
     }
   }, [viewingRival]);
 
@@ -808,6 +853,7 @@ export default function RoomPage() {
       });
       return;
     }
+    if (pendingPay.type === "play" && beginPlayTuck(pendingPay.cardUid, pay)) return;
     payLock.current = true;
     void act({ ...pendingPay, pay } as GameAction).then((ok) => {
       if (!ok) payLock.current = false;
@@ -1031,6 +1077,7 @@ export default function RoomPage() {
                   }
                   if (marketOpen) closeMarket();
                   setChatOpen(false);
+                  setObjectivesOpen(false);
                   setSupplyOpen(true);
                 }}
               >
@@ -1048,6 +1095,7 @@ export default function RoomPage() {
                     else {
                       setSupplyOpen(false);
                       setChatOpen(false);
+                      setObjectivesOpen(false);
                       setMarketOpen(true);
                     }
                   }}
@@ -1055,6 +1103,24 @@ export default function RoomPage() {
                   Рынок
                 </button>
               )}
+              <button
+                type="button"
+                className={`objectives-launch${objectivesOpen ? " open" : ""}`}
+                aria-expanded={objectivesOpen}
+                aria-controls="objectives-drawer"
+                onClick={() => {
+                  if (objectivesOpen) {
+                    setObjectivesOpen(false);
+                    return;
+                  }
+                  closeMarket();
+                  setSupplyOpen(false);
+                  setChatOpen(false);
+                  setObjectivesOpen(true);
+                }}
+              >
+                Задания
+              </button>
               <button
                 type="button"
                 className={`chat-launch${chatOpen ? " open" : ""}${unreadChat > 0 ? " unread" : ""}`}
@@ -1067,6 +1133,7 @@ export default function RoomPage() {
                   }
                   closeMarket();
                   setSupplyOpen(false);
+                  setObjectivesOpen(false);
                   setChatOpen(true);
                 }}
               >
@@ -1121,16 +1188,6 @@ export default function RoomPage() {
         )}
       </section>
 
-      {inGame && !me && (
-        <div className="objective-row" aria-label="Задания партии">
-          {state.objectives.map((id) => {
-            const objective = OBJECTIVE_BY_ID[id];
-            if (!objective) return null;
-            return <ObjectiveCard key={id} objective={objective} used={false} canUse={false} />;
-          })}
-        </div>
-      )}
-
       {!me && <p className="panel" style={{ marginTop: 14 }}>Стол открыт, но ваше место не найдено. Займите свободное место или откройте комнату с того же браузера, где начинали партию.</p>}
 
       {saleNotice && (
@@ -1166,23 +1223,6 @@ export default function RoomPage() {
 
       {inGame && me && (
         <div className="table-stage">
-          <div className="objective-row" aria-label="Задания партии">
-            {state.objectives.map((id) => {
-              const objective = OBJECTIVE_BY_ID[id];
-              if (!objective) return null;
-              const used = !!myTurn && state.usedObjectives.includes(id);
-              const canUse = !!myTurn && !viewingRival && objective.effect && objective.kind.type !== "exploreAsTrade" && !used && !pendingPay && !pendingCardUpgrade && !pendingTuck && !shiftOpen;
-              return (
-                <ObjectiveCard
-                  key={id}
-                  objective={objective}
-                  used={used}
-                  canUse={canUse}
-                  onUse={canUse ? () => activateObjective(id) : undefined}
-                />
-              );
-            })}
-          </div>
           {state.phase === "playing" && state.endTriggeredBy !== null && !state.finalRound && (
             <div className="last-round-banner panel" role="status">
               <p>
@@ -1377,13 +1417,13 @@ export default function RoomPage() {
                     disabled={pendingTuck.required && tuckPicks.length !== pendingTuck.count}
                     onClick={confirmTuck}
                   >
-                    {pendingTuck.source === "objective" ? "Убрать карту" : "Активировать"}
+                    {pendingTuck.source === "objective" ? "Убрать карту" : pendingTuck.source === "play" ? "Разыграть" : "Активировать"}
                   </button>
                 </div>
               </div>
             )}
             <Hand
-              cards={me.hand}
+              cards={pendingTuck?.source === "play" ? me.hand.filter((id) => id !== pendingTuck.id) : me.hand}
               selected={pendingTuck ? tuckPicks : selected}
               onSelect={pendingTuck ? toggleTuckCard : toggleCard}
               onPlay={pendingTuck ? undefined : playFromHand}
@@ -1425,6 +1465,7 @@ export default function RoomPage() {
                   const objective = OBJECTIVE_BY_ID[action.objectiveId];
                   if (objective?.kind.type === "tuck") {
                     setActionsOpen(false);
+                    setObjectivesOpen(false);
                     setPendingTuck({ source: "objective", id: action.objectiveId, count: 1, name: objective.name, required: true });
                     setTuckPicks(selected.slice(0, 1));
                     setMobileTab("hand");
@@ -1441,6 +1482,7 @@ export default function RoomPage() {
                   disabled={!!pendingPay || shiftOpen}
                   onClick={() => {
                     setMarketOpen(false);
+                    setObjectivesOpen(false);
                     setActionsOpen(false);
                     setShiftOpen(true);
                     setShiftRecalls([]);
@@ -1491,13 +1533,37 @@ export default function RoomPage() {
         </div>
 
           <div
-            className={`market-overlay${marketOpen || supplyOpen || chatOpen ? " open" : ""}`}
-            onClick={() => {
-              closeMarket();
-              setSupplyOpen(false);
-              setChatOpen(false);
-            }}
+            className={`market-overlay${marketOpen || supplyOpen || objectivesOpen || chatOpen ? " open" : ""}`}
+            onClick={closeDrawers}
           />
+          <section
+            id="objectives-drawer"
+            className={`objectives-drawer panel${objectivesOpen ? " open" : ""}`}
+            aria-hidden={!objectivesOpen}
+            inert={!objectivesOpen}
+          >
+            <div className="market-drawer-head">
+              <h2>Задания партии</h2>
+              <button type="button" className="market-close" onClick={() => setObjectivesOpen(false)}>Закрыть</button>
+            </div>
+            <div className="objective-row" aria-label="Задания партии">
+              {state.objectives.map((id) => {
+                const objective = OBJECTIVE_BY_ID[id];
+                if (!objective) return null;
+                const used = !!myTurn && state.usedObjectives.includes(id);
+                const canUse = !!myTurn && !viewingRival && objective.effect && objective.kind.type !== "exploreAsTrade" && !used && !pendingPay && !pendingCardUpgrade && !pendingTuck && !shiftOpen;
+                return (
+                  <ObjectiveCard
+                    key={id}
+                    objective={objective}
+                    used={used}
+                    canUse={canUse}
+                    onUse={canUse ? () => activateObjective(id) : undefined}
+                  />
+                );
+              })}
+            </div>
+          </section>
           <section
             id="supply-drawer"
             className={`supply-drawer panel${supplyOpen ? " open" : ""}`}
@@ -1566,6 +1632,33 @@ export default function RoomPage() {
               canSend={seat !== null}
               onSend={sendChat}
             />
+          </section>
+        </div>
+      )}
+
+      {inGame && !me && (
+        <div className="table-stage">
+          <div
+            className={`market-overlay${objectivesOpen ? " open" : ""}`}
+            onClick={() => setObjectivesOpen(false)}
+          />
+          <section
+            id="objectives-drawer"
+            className={`objectives-drawer panel${objectivesOpen ? " open" : ""}`}
+            aria-hidden={!objectivesOpen}
+            inert={!objectivesOpen}
+          >
+            <div className="market-drawer-head">
+              <h2>Задания партии</h2>
+              <button type="button" className="market-close" onClick={() => setObjectivesOpen(false)}>Закрыть</button>
+            </div>
+            <div className="objective-row" aria-label="Задания партии">
+              {state.objectives.map((id) => {
+                const objective = OBJECTIVE_BY_ID[id];
+                if (!objective) return null;
+                return <ObjectiveCard key={id} objective={objective} used={false} canUse={false} />;
+              })}
+            </div>
           </section>
         </div>
       )}

@@ -277,7 +277,7 @@ export type GameAction =
   | { type: "festival" }
   | { type: "shiftEnd"; cubes: { tier: Tier; from: "exhausted" | string }[] }
   | { type: "swap"; cardUids: string[] }
-  | { type: "play"; cardUid: string; pay: PayChoice }
+  | { type: "play"; cardUid: string; pay: PayChoice; choice?: EffectChoice }
   | { type: "activate"; cardUid: string; choice?: EffectChoice }
   | { type: "hire"; tiers: Tier[]; pay: PayChoice }
   | { type: "upgrade"; steps: { tier: Tier; from?: "home" | string }[]; pay: PayChoice }

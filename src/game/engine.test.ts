@@ -304,6 +304,31 @@ const waitUpgradePlay = fresh(69);
   assert(!afterUpgradePlay.players[0].played.find((card) => card.defId === "b2")?.activated, "карта улучшения ждёт отдельной активации");
 }
 
+const autoTuckPlay = fresh(70);
+{
+  const player = autoTuckPlay.players[0];
+  player.hand = ["a0", "b0", "b1", "b2"];
+  player.freeGoods = [...(CARD_BY_ID.a0?.costGoods ?? [])];
+  const afterAutoTuck = applyAction(autoTuckPlay, 0, { type: "play", cardUid: "a0", pay: {}, choice: { tuck: ["b0", "b1"] } });
+  const tuckCard = afterAutoTuck.players[0].played.find((card) => card.defId === "a0");
+  assert(!!tuckCard?.activated, "карта сброса активируется при розыгрыше");
+  assert(afterAutoTuck.players[0].hand.join() === "b2", "розыгрыш карты сброса сразу убирает выбранные карты");
+  throws(
+    () => applyAction(autoTuckPlay, 0, { type: "play", cardUid: "a0", pay: {}, choice: { tuck: ["b0", "b1", "b2"] } }),
+    "при розыгрыше карты сброса нельзя убрать больше лимита",
+  );
+}
+
+const skipTuckPlay = fresh(71);
+{
+  const player = skipTuckPlay.players[0];
+  player.hand = ["a0", "b0"];
+  player.freeGoods = [...(CARD_BY_ID.a0?.costGoods ?? [])];
+  const afterSkipTuck = applyAction(skipTuckPlay, 0, { type: "play", cardUid: "a0", pay: {} });
+  assert(!!afterSkipTuck.players[0].played.find((card) => card.defId === "a0")?.activated, "карта сброса без выбора всё равно активируется при розыгрыше");
+  assert(afterSkipTuck.players[0].hand.join() === "b0", "без выбора розыгрыш карты сброса оставляет остальные карты на руке");
+}
+
 const swap = fresh(13);
 const three = swap.players[0].hand.slice(0, 3);
 const afterSwap = applyAction(swap, 0, { type: "swap", cardUids: three });
@@ -379,7 +404,7 @@ const waitingCards = fresh(44);
   let later = applyAction(waitingCards, 0, { type: "festival" });
   later = applyAction(later, 0, { type: "endTurn" });
   assert(!later.players[0].played.find((card) => card.uid === "extra-card")?.activated, "карта дополнительного действия ждёт активации после конца хода");
-  assert(!later.players[0].played.find((card) => card.uid === "waiting-tuck")?.activated, "карта сброса ждёт активации после конца хода");
+  assert(!later.players[0].played.find((card) => card.uid === "waiting-tuck")?.activated, "ранее сыгранная карта сброса остаётся доступной");
   later = applyAction(later, 1, { type: "festival" });
   later = applyAction(later, 1, { type: "endTurn" });
   later = applyAction(later, 0, { type: "activate", cardUid: "extra-card" });
@@ -388,7 +413,7 @@ const waitingCards = fresh(44);
   assert(canTakeMainAction(later), "после активации карты дополнительного действия ход ещё не закрыт");
   const tucked = later.players[0].hand.slice(0, 1);
   later = applyAction(later, 0, { type: "activate", cardUid: "waiting-tuck", choice: { tuck: tucked } });
-  assert(later.players[0].played.find((card) => card.uid === "waiting-tuck")?.activated, "карту сброса можно активировать в следующем ходе");
+  assert(later.players[0].played.find((card) => card.uid === "waiting-tuck")?.activated, "ранее сыгранную карту сброса ещё можно активировать");
 }
 
 assert(UPGRADE_COST["engineer>investor"].join() === "furCoat", "улучшение инженера в инвестора стоит шубу");
@@ -810,6 +835,17 @@ const emptyByPlay = fresh(62);
   assert(afterEmptyPlay.players[0].fireworks, "пустая рука сразу даёт жетон фейерверка");
   assert(afterEmptyPlay.endTriggeredBy === 0, "пустая рука запускает конец партии");
   assert(!afterEmptyPlay.finalRound, "после пустой руки сначала доигрывается текущий круг");
+}
+
+const emptyByPlayTuck = fresh(72);
+{
+  const player = emptyByPlayTuck.players[0];
+  player.hand = ["a0", "b1"];
+  player.freeGoods = [...(CARD_BY_ID.a0?.costGoods ?? [])];
+  const afterEmptyPlayTuck = applyAction(emptyByPlayTuck, 0, { type: "play", cardUid: "a0", pay: {}, choice: { tuck: ["b1"] } });
+  assert(afterEmptyPlayTuck.players[0].hand.length === 0, "сброс при розыгрыше может оставить руку пустой");
+  assert(afterEmptyPlayTuck.players[0].fireworks, "сброс последней карты при розыгрыше даёт жетон фейерверка");
+  assert(afterEmptyPlayTuck.endTriggeredBy === 0 && !afterEmptyPlayTuck.finalRound, "пустая рука после розыгрыша со сбросом запускает конец, круг ещё не последний");
 }
 
 const emptyByTuck = fresh(63);
