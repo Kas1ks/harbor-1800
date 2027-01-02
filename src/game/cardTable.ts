@@ -271,3 +271,50 @@ function parseOptionalCount(value: string): number | undefined {
   return parseCount(value, "жетоны");
 }
 
+
+function isCount(value: unknown): boolean {
+  return Number.isInteger(value) && (value as number) >= 0;
+}
+
+function isGoodList(value: unknown): boolean {
+  return Array.isArray(value) && value.every((id) => typeof id === "string" && !!GOOD_NAME[id]);
+}
+
+function isCubes(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return Object.entries(value).every(([tier, count]) => TIERS.includes(tier as Tier) && isCount(count));
+}
+
+function effectProblem(effect: unknown): string | null {
+  if (typeof effect !== "object" || effect === null) return "нет бонуса";
+  const item = effect as Record<string, unknown>;
+  const valid = (() => {
+    switch (item.type as CardEffect["type"]) {
+      case "gold": return isCount(item.amount);
+      case "goldTrade": return isCount(item.gold) && isCount(item.trade);
+      case "cubes": return isCubes(item.cubes);
+      case "tokens": return isCount(item.trade ?? 0) && isCount(item.explore ?? 0);
+      case "expedition":
+      case "tuck":
+      case "upgrade": return isCount(item.count);
+      case "newWorld": return isGoodList(item.goods);
+      case "extraAction": return true;
+      default: return false;
+    }
+  })();
+  return valid ? null : "некорректный бонус";
+}
+
+/** Why a card sent to the deck API cannot be played, or null when it can. */
+export function cardProblem(card: unknown): string | null {
+  if (typeof card !== "object" || card === null) return "это не карта";
+  const item = card as Record<string, unknown>;
+  if (typeof item.name !== "string") return "нет названия";
+  if (item.id != null && typeof item.id !== "string") return "некорректный номер";
+  if (!isGoodList(item.costGoods)) return "некорректная стоимость в товарах";
+  if (!isCubes(item.costCubes)) return "некорректная стоимость в жителях";
+  if ([item.costTrade, item.costExplore, item.costExpedition].some((value) => value != null && !isCount(value))) {
+    return "некорректная стоимость в жетонах";
+  }
+  return effectProblem(item.effect);
+}

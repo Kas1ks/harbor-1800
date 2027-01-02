@@ -5,6 +5,7 @@ import type { ExpeditionDef } from "@/game/types";
 import { readCatalogPart, writeCatalogPart } from "@/lib/catalog";
 import { writeLocalCatalogFile } from "@/lib/catalogFiles";
 import { deckAccessResponse } from "@/lib/deckAccess";
+import { deckIdProblem } from "@/lib/deckCheck";
 
 export async function GET(request: Request) {
   const denied = await deckAccessResponse(request);
@@ -43,6 +44,8 @@ export async function PUT(request: Request) {
       }
       seenArtifacts.add(artifactKey);
     }
+    const idProblem = await deckIdProblem("expeditions", cards);
+    if (idProblem) return Response.json({ error: idProblem }, { status: 400 });
     await writeCatalogPart("expeditions", cards);
     await writeLocalCatalogFile("src/game/expedition-deck.json", cards);
     return Response.json({ ok: true, count: cards.length });

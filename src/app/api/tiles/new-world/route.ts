@@ -4,6 +4,7 @@ import type { NewWorldDef } from "@/game/types";
 import { readCatalogPart, writeCatalogPart } from "@/lib/catalog";
 import { writeLocalCatalogFile } from "@/lib/catalogFiles";
 import { deckAccessResponse } from "@/lib/deckAccess";
+import { deckIdProblem } from "@/lib/deckCheck";
 
 export async function GET(request: Request) {
   const denied = await deckAccessResponse(request);
@@ -44,6 +45,8 @@ export async function PUT(request: Request) {
       return Response.json({ error: `Неизвестный ресурс Нового Света у острова «${tile.name}»` }, { status: 400 });
     }
   }
+  const idProblem = await deckIdProblem("newWorld", tiles);
+  if (idProblem) return Response.json({ error: idProblem }, { status: 400 });
   await writeCatalogPart("newWorld", tiles);
   await writeLocalCatalogFile("src/game/new-world-tiles.json", tiles);
   return Response.json({ ok: true, count: tiles.length });

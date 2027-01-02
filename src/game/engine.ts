@@ -50,7 +50,7 @@ import type {
 } from "./types";
 import { TIER_LABEL, TIERS } from "./types";
 import type { ChatMessage } from "./types";
-import { CHAT_HISTORY_LIMIT, CHAT_TEXT_LIMIT, DEFAULT_TURN_LIMIT_SEC, TURN_LIMITS } from "./social";
+import { ABSENT_AFTER_MS, CHAT_HISTORY_LIMIT, CHAT_TEXT_LIMIT, DEFAULT_TURN_LIMIT_SEC, TURN_LIMITS } from "./social";
 import { NEXT_TIER as NEXT, planUpgrades, type UpgradeStep } from "./upgrade";
 
 function zero(): Record<Tier, number> {
@@ -374,13 +374,42 @@ export function turnExpired(state: GameState, now = Date.now()): boolean {
 
 export function applyTimeout(state: GameState, now = Date.now()): GameState {
   if (!turnExpired(state, now)) throw new Error("Время хода ещё не вышло");
-  let next = structuredClone(state);
+  const next = structuredClone(state);
+  note(next, `${seatName(next, next.current)} не успел сходить`);
+  return passTurn(next);
+}
+
+function passTurn(state: GameState): GameState {
+  let next = state;
   const seat = next.current;
-  note(next, `${seatName(next, seat)} не успел сходить`);
   if (!next.acted) next = applyAction(next, seat, { type: "festival" });
   if (next.phase === "playing" && next.current === seat) {
     next = applyAction(next, seat, { type: "endTurn" });
   }
+  return next;
+}
+
+/** A seated player may move the table on when someone has not acted for ABSENT_AFTER_MS. */
+export function canSkipAbsent(state: GameState, seat: number, now = Date.now()): boolean {
+  if (typeof state.waitingSince !== "number" || now - state.waitingSince < ABSENT_AFTER_MS) return false;
+  if (!state.seats[seat]?.filled) return false;
+  if (state.phase === "playing") return seat !== state.current && !state.players[state.current]?.isBot;
+  if (state.phase === "scoring") return !!state.scoringReady[seat];
+  return false;
+}
+
+export function skipAbsent(state: GameState, seat: number, now = Date.now()): GameState {
+  if (!canSkipAbsent(state, seat, now)) throw new Error("Пока нельзя пропустить игрока");
+  const next = structuredClone(state);
+  if (next.phase === "playing") {
+    note(next, `${seatName(next, next.current)} не отвечает, ход пропущен`);
+    return passTurn(next);
+  }
+  for (const p of next.players) {
+    if (!next.scoringReady[p.seat]) commitExpeditionPicks(next, p, bestExpeditionPicks(next, p));
+  }
+  note(next, "Экспедиции отсутствующих посчитаны автоматически");
+  finishGame(next);
   return next;
 }
 
@@ -605,6 +634,7 @@ function beginTurn(state: GameState) {
   state.canUndo = false;
   ensureSocial(state);
   state.turnStartedAt = state.phase === "playing" && state.turnLimitSec > 0 ? Date.now() : null;
+  state.waitingSince = Date.now();
 }
 
 export function canTakeMainAction(state: GameState): boolean {
@@ -615,11 +645,26 @@ function requireMainAction(state: GameState) {
   if (!canTakeMainAction(state)) throw new Error("Сначала закончите ход");
 }
 
+const TURN_HISTORY_LIMIT = 20;
+
+/** Cards or islands taken from a deck are hidden information: undoing past them would let a player peek. */
+function revealedFromDeck(before: GameState, after: GameState): boolean {
+  const pairs = [
+    [before.decks.basic, after.decks.basic],
+    [before.decks.advanced, after.decks.advanced],
+    [before.decks.newWorld, after.decks.newWorld],
+    [before.decks.expedition, after.decks.expedition],
+    [before.oldWorldDeck, after.oldWorldDeck],
+    [before.newWorldDeck, after.newWorldDeck],
+  ];
+  return pairs.some(([was, now]) => was.length > 0 && was[0] !== now[0]);
+}
+
 function rememberTurn(state: GameState) {
   const snap = structuredClone(state);
   snap.turnHistory = [];
   snap.canUndo = false;
-  state.turnHistory = [...(state.turnHistory ?? []), snap];
+  state.turnHistory = [...(state.turnHistory ?? []), snap].slice(-TURN_HISTORY_LIMIT);
 }
 
 function player(state: GameState, seat = state.current): PlayerState {
@@ -1155,6 +1200,7 @@ export function applyAction(state: GameState, seat: number, action: GameAction):
     previous.turnHistory = next.turnHistory;
     previous.canUndo = previous.turnHistory.length > 0;
     keepLiveSocial(previous, next);
+    previous.waitingSince = Date.now();
     note(previous, `${player(previous, seat).name} отменяет действие`);
     return previous;
   }
@@ -1167,6 +1213,7 @@ export function applyAction(state: GameState, seat: number, action: GameAction):
       endTurn(next);
       break;
     case "shiftEnd":
+      if (action.cubes.length === 0) throw new Error("Выберите жителей, которых вернуть");
       for (const cube of action.cubes) recallOne(next, p, cube.tier, cube.from);
       note(next, `${p.name} завершает смену`);
       break;
@@ -1186,7 +1233,6 @@ export function applyAction(state: GameState, seat: number, action: GameAction):
       requireMainAction(next);
       swapCards(next, p, action.cardUids);
       finishMain(next);
-      next.turnHistory = [];
       break;
     case "play":
       requireMainAction(next);
@@ -1222,13 +1268,11 @@ export function applyAction(state: GameState, seat: number, action: GameAction):
       requireMainAction(next);
       openOldWorld(next, p, action.pay, action.place);
       finishMain(next);
-      next.turnHistory = [];
       break;
     case "newWorld":
       requireMainAction(next);
       openNewWorld(next, p, action.pay ?? {});
       finishMain(next);
-      next.turnHistory = [];
       break;
     case "expedition":
       requireMainAction(next);
@@ -1238,7 +1282,11 @@ export function applyAction(state: GameState, seat: number, action: GameAction):
     default:
       throw new Error("Неизвестное действие");
   }
-  if (next.phase === "playing") triggerEnd(next, p);
+  if (next.phase === "playing") {
+    triggerEnd(next, p);
+    next.waitingSince = Date.now();
+  }
+  if (revealedFromDeck(state, next)) next.turnHistory = [];
   next.canUndo = (next.turnHistory?.length ?? 0) > 0;
   return next;
 }
@@ -1478,7 +1526,15 @@ function removeBuilt(state: GameState, p: PlayerState, removeUid?: string) {
   for (const cell of p.cells) if (cell.tileUid === removeUid) cell.tileUid = null;
   if (tile.kind === "industry") state.supply.industries[tile.defId] += 1;
   if (tile.kind === "shipyard") state.supply.shipyards[tile.defId] += 1;
-  if (tile.kind === "ship") state.supply.ships[tile.defId] += 1;
+  if (tile.kind === "ship") {
+    state.supply.ships[tile.defId] += 1;
+    returnShipTokens(state, tile);
+  }
+}
+
+function returnShipTokens(state: GameState, ship: PlacedTile) {
+  if (ship.shipKind === "trade") state.supply.trade += ship.tokens ?? 0;
+  if (ship.shipKind === "explore") state.supply.explore += ship.tokens ?? 0;
 }
 
 function placeOver(state: GameState, p: PlayerState, cell: Cell, tile: PlacedTile) {
@@ -1491,8 +1547,7 @@ function placeOver(state: GameState, p: PlayerState, cell: Cell, tile: PlacedTil
       if (old.kind === "shipyard") state.supply.shipyards[old.defId] += 1;
       if (old.kind === "ship") {
         state.supply.ships[old.defId] += 1;
-        state.supply.trade += old.shipKind === "trade" ? old.tokens ?? 0 : 0;
-        state.supply.explore += old.shipKind === "explore" ? old.tokens ?? 0 : 0;
+        returnShipTokens(state, old);
       }
     } else if (old?.printed) {
       for (const wp of old.workplaces) if (wp.cube) {
@@ -1551,6 +1606,9 @@ function expandShips(state: GameState, p: PlayerState, action: Extract<GameActio
   });
   const goods: string[] = [];
   const cubeCosts: Array<Partial<Record<Tier, number>> | undefined> = [];
+  if (new Set(action.ships.map((ship) => ship.cellId)).size !== action.ships.length) {
+    throw new Error("Каждому кораблю нужна своя клетка");
+  }
   for (const ship of action.ships) {
     const def = SHIP_BY_ID[ship.shipId];
     if (!def) throw new Error("Нет такого корабля");
@@ -1972,6 +2030,7 @@ function beginScoring(state: GameState) {
   ensureScoring(state);
   state.phase = "scoring";
   state.turnStartedAt = null;
+  state.waitingSince = Date.now();
   state.scores = null;
   state.winnerSeats = [];
   state.expeditionPicks = state.players.map(() => null);

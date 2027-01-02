@@ -5,6 +5,7 @@ import type { OldWorldDef } from "@/game/types";
 import { readCatalogPart, writeCatalogPart } from "@/lib/catalog";
 import { writeLocalCatalogFile } from "@/lib/catalogFiles";
 import { deckAccessResponse } from "@/lib/deckAccess";
+import { deckIdProblem } from "@/lib/deckCheck";
 
 export async function GET(request: Request) {
   const denied = await deckAccessResponse(request);
@@ -47,6 +48,8 @@ export async function PUT(request: Request) {
   if (new Set(bonusIds).size !== bonusIds.length) {
     return Response.json({ error: "Каждый бонус Старого Света может быть только на одном острове" }, { status: 400 });
   }
+  const idProblem = await deckIdProblem("oldWorld", tiles);
+  if (idProblem) return Response.json({ error: idProblem }, { status: 400 });
   await writeCatalogPart("oldWorld", tiles);
   await writeLocalCatalogFile("src/game/old-world-tiles.json", tiles);
   return Response.json({ ok: true, count: tiles.length });

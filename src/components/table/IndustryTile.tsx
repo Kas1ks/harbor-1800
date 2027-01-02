@@ -10,6 +10,7 @@ function tileStyle(worker: Tier): CSSProperties {
 function WorkerMark({ tier, filled = false }: { tier: Tier; filled?: boolean }) {
   const label = TIER_LABEL[tier];
   return (
+    // eslint-disable-next-line @next/next/no-img-element -- small local icons need no optimizer
     <img
       className={`worker-mark${filled ? " filled" : ""}`}
       src={`/icons/citizen/${tier}.png`}

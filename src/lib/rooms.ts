@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { addChat, applyAction, applyTimeout, createLobby, ensureHomeIsland, ensureSocial, fillSeat, setLobbyBotCount, setTurnLimit, startGame, turnExpired, viewFor } from "@/game/engine";
+import { addChat, applyAction, applyTimeout, createLobby, ensureHomeIsland, ensureSocial, fillSeat, setLobbyBotCount, setTurnLimit, skipAbsent, startGame, turnExpired, viewFor } from "@/game/engine";
 import { runBots } from "@/game/bot";
 import type { GameAction, GameState } from "@/game/types";
 import { sql, withSqlTx, type SqlQuery } from "./db";
@@ -12,6 +12,9 @@ const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH = 8;
 const CREATE_WINDOW_MS = 10 * 60 * 1000;
 const CREATE_LIMIT = 10;
+/** The client address comes from a header, so a total cap backs up the per-address one. */
+const CREATE_TOTAL_LIMIT = 100;
+const HITS_PRUNE_AT = 500;
 
 const createHits = globalThis as unknown as { harborCreateHits?: Map<string, number[]> };
 const chatHits = globalThis as unknown as { harborChatHits?: Map<string, number[]> };
@@ -26,17 +29,24 @@ function code(): string {
   return out;
 }
 
-export function allowCreate(ip: string): boolean {
-  const key = ip.trim() || "unknown";
-  const now = Date.now();
-  createHits.harborCreateHits ??= new Map();
-  const recent = (createHits.harborCreateHits.get(key) ?? []).filter((stamp) => now - stamp < CREATE_WINDOW_MS);
-  if (recent.length >= CREATE_LIMIT) {
-    createHits.harborCreateHits.set(key, recent);
-    return false;
+function pruneHits(hits: Map<string, number[]>, now: number, windowMs: number) {
+  if (hits.size < HITS_PRUNE_AT) return;
+  for (const [key, stamps] of hits) {
+    if (stamps.every((stamp) => now - stamp >= windowMs)) hits.delete(key);
   }
-  recent.push(now);
-  createHits.harborCreateHits.set(key, recent);
+}
+
+export function allowCreate(ip: string): boolean {
+  const key = `ip:${ip.trim() || "unknown"}`;
+  const now = Date.now();
+  const hits: Map<string, number[]> = (createHits.harborCreateHits ??= new Map<string, number[]>());
+  pruneHits(hits, now, CREATE_WINDOW_MS);
+  const within = (name: string) => (hits.get(name) ?? []).filter((stamp) => now - stamp < CREATE_WINDOW_MS);
+  const recent = within(key);
+  const total = within("total");
+  if (recent.length >= CREATE_LIMIT || total.length >= CREATE_TOTAL_LIMIT) return false;
+  hits.set(key, [...recent, now]);
+  hits.set("total", [...total, now]);
   return true;
 }
 
@@ -66,6 +76,7 @@ function allowChat(room: string, seat: number): boolean {
   const key = `${room}:${seat}`;
   const now = Date.now();
   chatHits.harborChatHits ??= new Map();
+  pruneHits(chatHits.harborChatHits, now, CHAT_WINDOW_MS);
   const recent = (chatHits.harborChatHits.get(key) ?? []).filter((stamp) => now - stamp < CHAT_WINDOW_MS);
   if (recent.length >= CHAT_LIMIT || (recent.length > 0 && now - recent[recent.length - 1] < CHAT_GAP_MS)) {
     chatHits.harborChatHits.set(key, recent);
@@ -83,6 +94,7 @@ function keepRoomSocial(previous: GameState, live: GameState) {
   previous.chatSeq = live.chatSeq;
   previous.turnLimitSec = live.turnLimitSec;
   previous.turnStartedAt = live.phase === "playing" ? Date.now() : null;
+  previous.waitingSince = Date.now();
 }
 
 function isUniqueViolation(error: unknown) {
@@ -121,15 +133,14 @@ async function forget(room: string, seq: number, query: SqlQuery = sql) {
   await query("delete from room_history where code = $1 and seq = $2", [room, seq]);
 }
 
-async function commit(room: string, version: number, previous: GameState, next: GameState) {
+/** Reads, plays and saves under a row lock, so chat or another request cannot slip in between. */
+async function playLocked(room: string, play: (state: GameState) => GameState) {
   await withSqlTx(async (query) => {
-    const seq = await remember(room, previous, query);
-    try {
-      await save(room, version, next, query);
-    } catch (error) {
-      await forget(room, seq, query);
-      throw error;
-    }
+    const loaded = await load(room, query, true);
+    const previous = structuredClone(loaded.state);
+    const next = runBots(play(loaded.state));
+    await remember(room, previous, query);
+    await save(room, loaded.version, next, query);
   });
 }
 
@@ -262,9 +273,20 @@ export async function botsRoom(room: string, seat: number, count: number) {
   });
 }
 
+/** Every poll asks this, so it reads three fields instead of the whole table state. */
+async function turnMayBeExpired(room: string) {
+  const rows = await sql<{ phase: string; limit_sec: string | null; started_at: string | null }>(
+    "select state->>'phase' as phase, state->>'turnLimitSec' as limit_sec, state->>'turnStartedAt' as started_at from rooms where code = $1",
+    [room],
+  );
+  if (!rows[0]) throw new HttpError("Комната не найдена", 404);
+  const limit = Number(rows[0].limit_sec);
+  const started = Number(rows[0].started_at);
+  return rows[0].phase === "playing" && limit > 0 && started > 0 && Date.now() >= started + limit * 1000;
+}
+
 export async function expireTurnIfNeeded(room: string) {
-  const peek = await load(room);
-  if (!turnExpired(peek.state)) return false;
+  if (!await turnMayBeExpired(room)) return false;
   let expired = false;
   await withSqlTx(async (query) => {
     const loaded = await load(room, query, true);
@@ -285,11 +307,11 @@ export async function expireTurnIfNeeded(room: string) {
 
 export async function actRoom(room: string, seat: number, action: GameAction) {
   await expireTurnIfNeeded(room);
-  const loaded = await load(room);
-  const previous = structuredClone(loaded.state);
-  const played = applyAction(loaded.state, seat, action);
-  const next = runBots(played);
-  await commit(room, loaded.version, previous, next);
+  await playLocked(room, (state) => applyAction(state, seat, action));
+}
+
+export async function skipRoom(room: string, seat: number) {
+  await playLocked(room, (state) => skipAbsent(state, seat));
 }
 
 export async function undoRoom(room: string, seat: number) {

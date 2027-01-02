@@ -20,7 +20,7 @@ import { TableTabs, type TableTab } from "@/components/table/TableTabs";
 import { TurnTimer } from "@/components/table/TurnTimer";
 import { applyCatalog, CARD_BY_ID, GOOD_NAME, INDUSTRY_BY_ID, OBJECTIVE_BY_ID, RECALL_COST, SHIP_BY_ID, SHIPYARD_BY_ID } from "@/game/data";
 import { TURN_LIMITS, turnLimitLabel } from "@/game/social";
-import { actionNeed, canTakeMainAction, needsWorkerPay, planPayment, previewPayment } from "@/game/engine";
+import { actionNeed, canSkipAbsent, canTakeMainAction, needsWorkerPay, planPayment, previewPayment } from "@/game/engine";
 import type { GameAction, GameState, PayChoice, PlayerState, PlacedTile, Supply, Tier } from "@/game/types";
 import { TIER_LABEL, TIERS } from "@/game/types";
 import { applyPayDraft, applyRecallDraft, applyWorkDraft, canAssignWorkplace, canBuyGood, EMPTY_PAY, goodsLeft, produceWithoutGood } from "@/components/table/payDraft";
@@ -135,6 +135,7 @@ export default function RoomPage() {
   const payCloseTimer = useRef<number | null>(null);
   const versionRef = useRef(0);
   const viewGen = useRef(0);
+  const polling = useRef(false);
   const finishedSeen = useRef(false);
   const lastRoundSeen = useRef(false);
   const salesSeen = useRef<number | null>(null);
@@ -152,10 +153,12 @@ export default function RoomPage() {
   }
 
   async function refresh() {
+    if (polling.current) return;
+    polling.current = true;
     const gen = viewGen.current;
     try {
       const query = versionRef.current ? `?version=${versionRef.current}` : "";
-      const res = await fetch(`/api/rooms/${code}${query}`, { headers: roomAuthHeaders(currentSeatKey()) });
+      const res = await fetch(`/api/rooms/${code}${query}`, { headers: roomAuthHeaders(currentSeatKey()), signal: AbortSignal.timeout(10_000) });
       const data = await res.json();
       if (gen !== viewGen.current) return;
       if (!res.ok) return setError(data.error ?? "Нет комнаты");
@@ -176,6 +179,8 @@ export default function RoomPage() {
     } catch {
       if (gen !== viewGen.current) return;
       setError("Связь пропала");
+    } finally {
+      polling.current = false;
     }
   }
 
@@ -207,10 +212,7 @@ export default function RoomPage() {
     }
     void loadCatalog();
     void refresh();
-    const timer = window.setInterval(() => {
-      if (stopped) return;
-      void refresh();
-    }, 1500);
+    // A worker timer keeps polling at full rate while the tab is in the background.
     const beat = URL.createObjectURL(new Blob([
       "setInterval(() => postMessage(0), 1500);",
     ], { type: "text/javascript" }));
@@ -224,7 +226,6 @@ export default function RoomPage() {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
-      window.clearInterval(timer);
       worker.terminate();
       URL.revokeObjectURL(beat);
       document.removeEventListener("visibilitychange", onVisible);
@@ -329,6 +330,13 @@ export default function RoomPage() {
     if (!canHostUndo) return;
     if (!window.confirm("Откатить последнее действие за столом?")) return;
     void send({ type: "undo" });
+  }
+
+  function skipAbsentPlayer() {
+    const question = state?.phase === "scoring"
+      ? "Посчитать экспедиции за тех, кто не ответил?"
+      : "Пропустить ход игрока, который не отвечает?";
+    if (window.confirm(question)) void send({ type: "skip" });
   }
 
   async function copyCode() {
@@ -1660,6 +1668,13 @@ export default function RoomPage() {
               })}
             </div>
           </section>
+        </div>
+      )}
+
+      {canSkipAbsent(state, seat ?? -1, serverNow) && (
+        <div className="turn-notice absent-notice" role="status">
+          <span>{state.phase === "scoring" ? "Кто-то из игроков не выбирает экспедиции" : `${state.players[state.current]?.name ?? "Игрок"} не отвечает`}</span>
+          <button type="button" onClick={skipAbsentPlayer}>{state.phase === "scoring" ? "Подсчитать за них" : "Пропустить ход"}</button>
         </div>
       )}
 

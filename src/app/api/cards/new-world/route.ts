@@ -4,6 +4,7 @@ import type { CardDef } from "@/game/types";
 import { readCatalogPart, writeCatalogPart } from "@/lib/catalog";
 import { writeLocalCatalogFile } from "@/lib/catalogFiles";
 import { deckAccessResponse } from "@/lib/deckAccess";
+import { cardsProblem, deckIdProblem } from "@/lib/deckCheck";
 
 export async function GET(request: Request) {
   const denied = await deckAccessResponse(request);
@@ -19,6 +20,8 @@ export async function PUT(request: Request) {
   if (!Array.isArray(body) || body.length === 0) {
     return Response.json({ error: "Нужен список карт" }, { status: 400 });
   }
+  const problem = cardsProblem(body);
+  if (problem) return Response.json({ error: problem }, { status: 400 });
   const cards = (body as CardDef[]).map((card, index) => ({
     ...card,
     id: card.id || `n${index}`,
@@ -37,6 +40,8 @@ export async function PUT(request: Request) {
     }
     seen.add(key);
   }
+  const idProblem = await deckIdProblem("newWorldCards", cards);
+  if (idProblem) return Response.json({ error: idProblem }, { status: 400 });
   await writeCatalogPart("newWorldCards", cards);
   await writeLocalCatalogFile("src/game/new-world-deck.json", cards);
   return Response.json({ ok: true, count: cards.length });

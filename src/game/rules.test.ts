@@ -1,6 +1,9 @@
 import { parseGameAction } from "./parseAction";
 import { CARD_BY_ID, hiddenHandDeck, isHiddenHandCard } from "./data";
-import { applyAction, buildScores, createLobby, fillSeat, planPayment, startGame, viewFor } from "./engine";
+import { applyAction, buildScores, canSkipAbsent, createLobby, fillSeat, planPayment, skipAbsent, startGame, viewFor } from "./engine";
+import { ABSENT_AFTER_MS } from "./social";
+import { cardProblem } from "./cardTable";
+import { bundledCatalog } from "./data";
 import type { GameState } from "./types";
 import { assert, finish, throws } from "./assert";
 
@@ -109,5 +112,65 @@ for (const count of [2, 3, 4]) {
   }
 }
 assert(firstSeats.size > 1, "первый игрок не всегда одно и то же место");
+
+const peek = table(2, 90);
+const hiredPeek = applyAction(peek, 0, { type: "hire", tiers: ["farmer"], pay: {} });
+assert(hiredPeek.players[0].hand.length === peek.players[0].hand.length + 1, "найм даёт карту");
+assert(!hiredPeek.canUndo, "взятую из колоды карту нельзя отменить");
+throws(() => applyAction(hiredPeek, 0, { type: "undo" }), "отмена после взятия карты запрещена");
+const festive = applyAction(peek, 0, { type: "festival" });
+assert(festive.canUndo, "действие без новых карт можно отменить");
+throws(() => applyAction(peek, 0, { type: "shiftEnd", cubes: [] }), "пустое окончание смены отклоняется");
+
+let longTurn = table(2, 91);
+longTurn.players[0].gold = 100;
+for (let i = 0; i < 40; i++) {
+  longTurn.players[0].home.farmer -= 1;
+  longTurn.players[0].exhausted.farmer += 1;
+  longTurn = applyAction(longTurn, 0, { type: "shiftEnd", cubes: [{ tier: "farmer", from: "exhausted" }] });
+}
+assert(longTurn.turnHistory.length === 20, "история отмен ограничена");
+
+const fleet = table(2, 92);
+fleet.players[0].cells.push({ id: "extra-coast", kind: "coast", tileUid: "yard-extra", coveredPrinted: false });
+fleet.players[0].tiles.push({ uid: "yard-extra", defId: "yard1", kind: "shipyard", printed: false, workplaces: [], strength: 1 });
+fleet.players[0].freeGoods = ["sails", "timber"];
+let sameCell = "";
+try {
+  applyAction(fleet, 0, { type: "expandShips", ships: [{ shipId: "trade1", cellId: "h-sea-3" }, { shipId: "trade1", cellId: "h-sea-3" }], pay: {} });
+} catch (error) {
+  sameCell = error instanceof Error ? error.message : "";
+}
+assert(sameCell === "Каждому кораблю нужна своя клетка", "два корабля нельзя поставить в одну клетку");
+
+const scrap = table(2, 93);
+const oldShip = { uid: "ship-extra", defId: "trade1", kind: "ship" as const, shipKind: "trade" as const, printed: false, workplaces: [], tokens: 1, strength: 1 };
+scrap.players[0].tiles.push(oldShip);
+scrap.players[0].cells.find((cell) => cell.id === "h-sea-3")!.tileUid = oldShip.uid;
+scrap.players[0].freeGoods = ["sails", "timber"];
+const scrapped = applyAction(scrap, 0, { type: "expandShips", ships: [{ shipId: "trade1", cellId: "h-sea-3" }], pay: {}, removeUid: oldShip.uid });
+assert(scrapped.supply.trade === scrap.supply.trade, "жетоны снятого корабля возвращаются в запас");
+
+const away = table(3, 94);
+const later = Date.now() + ABSENT_AFTER_MS + 1000;
+assert(!canSkipAbsent(away, 1), "сразу пропускать нельзя");
+assert(canSkipAbsent(away, 1, later), "через 10 минут другой игрок может пропустить ход");
+assert(!canSkipAbsent(away, 0, later), "себя пропустить нельзя");
+const skipped = skipAbsent(away, 1, later);
+assert(skipped.current === 1, "после пропуска ход переходит дальше");
+
+const stuck = table(2, 95);
+stuck.phase = "scoring";
+stuck.players[0].expeditions = ["e0"];
+stuck.players[1].expeditions = ["e1"];
+stuck.scoringReady = [true, false];
+stuck.expeditionPicks = [[], null];
+stuck.waitingSince = Date.now();
+assert(!canSkipAbsent(stuck, 1, later), "кто сам не выбрал, других не торопит");
+assert(skipAbsent(stuck, 0, later).phase === "finished", "подсчёт завершается без отсутствующего");
+
+const decks = bundledCatalog();
+assert([...decks.basic, ...decks.advanced, ...decks.newWorldCards].every((card) => cardProblem(card) === null), "готовые колоды проходят проверку");
+assert(cardProblem({ name: "Пустая" }) !== null, "карта без полей отклоняется");
 
 finish("rules");

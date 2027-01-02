@@ -27,6 +27,7 @@ function RasterIcon({
   label: string;
   className: string;
 }) {
+  // eslint-disable-next-line @next/next/no-img-element -- small local icons need no optimizer
   return <img className={className} src={src} alt={label} title={label} draggable={false} />;
 }
 

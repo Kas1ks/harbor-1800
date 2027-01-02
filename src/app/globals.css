@@ -1331,6 +1331,12 @@ button .stat { color: inherit; }
   padding: 4px 10px;
   font-size: 13px;
 }
+.turn-notice.absent-notice {
+  top: auto;
+  bottom: 16px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
 .objective-row {
   display: flex;
   gap: 8px;

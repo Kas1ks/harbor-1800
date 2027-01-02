@@ -243,6 +243,8 @@ export interface GameState {
   chatSeq: number;
   turnLimitSec: number;
   turnStartedAt: number | null;
+  /** Last time the table moved; used to let players skip someone who left. */
+  waitingSince?: number;
   winnerSeats: number[];
   scores: ScoreLine[] | null;
   expeditionPicks: (ExpeditionPick[] | null)[];

@@ -1,5 +1,4 @@
 import type { PlayerState, Tier } from "./types";
-import { TIERS } from "./types";
 
 export const NEXT_TIER: Record<Tier, Tier | null> = {
   farmer: "worker",

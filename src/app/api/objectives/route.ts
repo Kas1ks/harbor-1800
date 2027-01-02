@@ -5,6 +5,7 @@ import type { ObjectiveDef } from "@/game/types";
 import { readCatalogPart, writeCatalogPart } from "@/lib/catalog";
 import { writeLocalCatalogFile } from "@/lib/catalogFiles";
 import { deckAccessResponse } from "@/lib/deckAccess";
+import { deckIdProblem } from "@/lib/deckCheck";
 
 export async function GET(request: Request) {
   const denied = await deckAccessResponse(request);
@@ -48,6 +49,8 @@ export async function PUT(request: Request) {
       }
       seen.add(key);
     }
+    const idProblem = await deckIdProblem("objectives", objectives);
+    if (idProblem) return Response.json({ error: idProblem }, { status: 400 });
     await writeCatalogPart("objectives", objectives);
     await writeLocalCatalogFile("src/game/objectives.json", objectives);
     return Response.json({ ok: true, count: objectives.length });

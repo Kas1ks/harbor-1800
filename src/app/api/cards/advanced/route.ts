@@ -4,6 +4,7 @@ import type { CardDef, Tier } from "@/game/types";
 import { readCatalogPart, writeCatalogPart } from "@/lib/catalog";
 import { writeLocalCatalogFile } from "@/lib/catalogFiles";
 import { deckAccessResponse } from "@/lib/deckAccess";
+import { cardsProblem, deckIdProblem } from "@/lib/deckCheck";
 
 export async function GET(request: Request) {
   const denied = await deckAccessResponse(request);
@@ -19,6 +20,8 @@ export async function PUT(request: Request) {
   if (!Array.isArray(body) || body.length === 0) {
     return Response.json({ error: "Нужен список карт" }, { status: 400 });
   }
+  const problem = cardsProblem(body);
+  if (problem) return Response.json({ error: problem }, { status: 400 });
   const cards = (body as CardDef[]).map((card, index) => {
     const effect = card.effect?.type === "upgrade"
       ? { type: "upgrade" as const, tiers: ["worker", "artisan"] as Tier[], count: card.effect.count }
@@ -43,6 +46,8 @@ export async function PUT(request: Request) {
     }
     seen.add(key);
   }
+  const idProblem = await deckIdProblem("advanced", cards);
+  if (idProblem) return Response.json({ error: idProblem }, { status: 400 });
   await writeCatalogPart("advanced", cards);
   await writeLocalCatalogFile("src/game/advanced-deck.json", cards);
   return Response.json({ ok: true, count: cards.length });

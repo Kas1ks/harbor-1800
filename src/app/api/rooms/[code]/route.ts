@@ -1,7 +1,7 @@
 import { parseGameAction } from "@/game/parseAction";
 import { ensureLiveCatalog } from "@/lib/catalog";
 import { publicError, statusFor } from "@/lib/httpError";
-import { actRoom, botsRoom, chatRoom, expireTurnIfNeeded, joinRoom, readRoom, seatFor, startRoom, timerRoom, undoRoom } from "@/lib/rooms";
+import { actRoom, botsRoom, chatRoom, expireTurnIfNeeded, joinRoom, readRoom, seatFor, skipRoom, startRoom, timerRoom, undoRoom } from "@/lib/rooms";
 import { newSeatKey, readSeatKey } from "@/lib/seatAuth";
 
 const ROOM_HEADERS = { "cache-control": "private, no-store", "referrer-policy": "no-referrer" };
@@ -53,6 +53,7 @@ export async function POST(request: Request, context: { params: Promise<{ code: 
     if (seat === null) return Response.json({ error: "Вы не за этим столом" }, { status: 403, headers: ROOM_HEADERS });
     if (body.type === "start") await startRoom(room, seat);
     else if (body.type === "action") await actRoom(room, seat, parseGameAction(body.action));
+    else if (body.type === "skip") await skipRoom(room, seat);
     else if (body.type === "undo") await undoRoom(room, seat);
     else if (body.type === "chat") await chatRoom(room, seat, String(body.text ?? ""));
     else if (body.type === "timer") await timerRoom(room, seat, Number(body.seconds));

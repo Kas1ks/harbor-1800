@@ -2,7 +2,7 @@ import { GET, POST } from "../app/api/rooms/[code]/route";
 import { POST as createPOST } from "../app/api/rooms/route";
 import { assert, finish } from "../game/assert";
 import { statusFor } from "./httpError";
-import { createRoom, readRoom } from "./rooms";
+import { actRoom, createRoom, readRoom, startRoom } from "./rooms";
 import { closeLocalDb, sql } from "./db";
 
 async function readJson(response: Response) {
@@ -127,6 +127,13 @@ async function main() {
   const timerBody = await readJson(timerPosted);
   const timerState = timerBody.body.state as { turnLimitSec?: number } | undefined;
   assert(timerPosted.status === 200 && timerState?.turnLimitSec === 0, "создатель меняет таймер в лобби");
+
+  const table = await createRoom(2, "Хост", "viewer-skip", 0, 1);
+  await startRoom(table.code, 0);
+  await actRoom(table.code, 0, { type: "festival" });
+  const moved = await readRoom(table.code, 0);
+  assert(moved.unchanged === false && moved.state.log.some((line) => line.includes("фестиваль")), "ход сохраняется под блокировкой строки");
+  await sql("delete from rooms where code = $1", [table.code]);
 
   await sql("delete from room_history where code = $1", [chatRoomCreated.code]).catch(() => undefined);
   await sql("delete from room_seats where code = $1", [chatRoomCreated.code]);
