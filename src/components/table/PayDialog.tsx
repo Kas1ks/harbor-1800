@@ -19,6 +19,7 @@ export function PayDialog({
   onConfirm,
   confirmReady,
   onBuy,
+  onConstruction,
 }: {
   state: GameState;
   seat: number;
@@ -30,6 +31,7 @@ export function PayDialog({
   onCancel: () => void;
   onConfirm: () => void;
   onBuy: (good: string, fromSeat?: number) => void;
+  onConstruction: (on: boolean) => void;
 }) {
   const need = actionNeed(state, action);
   const player = state.players.find((item) => item.seat === seat)!;
@@ -66,16 +68,20 @@ export function PayDialog({
           {need.goods.map((good, index) => {
             const ready = !!readyGoods[index];
             const trade = (pay.trades ?? []).find((item) => item.good === good);
-            const bought = !!trade;
+            // One unit of a good can be bought per action, so only its first icon carries the purchase.
+            const bought = !!trade && need.goods.indexOf(good) === index;
+            const boughtElsewhere = !!trade && !bought;
             const seller = trade ? state.players.find((item) => item.seat === trade.fromSeat) : null;
             const tradable = !NEW_WORLD_GOODS.has(good);
             const offers = tradable ? goodBuyOffers(state, seat, good) : [];
             const cheapest = offers[0]?.cost;
-            const buyable = tradable && (bought || canBuyGood(state, seat, good, pay));
+            const buyable = tradable && !boughtElsewhere && (bought || canBuyGood(state, seat, good, pay));
             const className = `pay-need${ready ? " done" : ""}${buyable && !ready ? " buy" : ""}`;
             const goodName = GOOD_NAME[good] ?? good;
             const title = bought && ready
               ? `${goodName}: у ${seller?.name ?? "игрока"}`
+              : boughtElsewhere && !ready
+                ? `${goodName}: купить можно только 1 за действие, остальное произведите`
               : buyable && cheapest != null
                 ? `${goodName}: купить${offers.length > 1 ? " от" : ""} ${cheapest}`
                 : !ready && tradable && offers.length === 0
@@ -117,6 +123,18 @@ export function PayDialog({
             </span>
           ))}
         </div>
+        {state.constructionRule && action.type === "expandIndustry" && (
+          <button
+            type="button"
+            className="pay-construction"
+            title="Жетон «Стройка»: другие не смогут покупать здесь до вашего следующего хода"
+            aria-label="Жетон «Стройка»"
+            aria-pressed={!!action.construction}
+            onClick={() => onConstruction(!action.construction)}
+          >
+            Стройка
+          </button>
+        )}
         {confirmReady && (
           <button type="button" className="pay-confirm" onClick={onConfirm}>
             Подтвердить

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+<defs>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6cc3d6"/><stop offset="1" stop-color="#14506e"/></linearGradient>
+<linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3a0"/><stop offset="1" stop-color="#c08a42"/></linearGradient>
+
+<linearGradient id="peak" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fbf6a"/><stop offset="1" stop-color="#1f5a3c"/></linearGradient>
+<linearGradient id="leaf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fe05a"/><stop offset="1" stop-color="#1f7a35"/></linearGradient>
+<linearGradient id="trunk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c88a4a"/><stop offset="1" stop-color="#70431f"/></linearGradient>
+<radialGradient id="sun"><stop offset="0" stop-color="#fff2a8"/><stop offset="1" stop-color="#f2a33a"/></radialGradient>
+<clipPath id="c"><path d="M96 10C122 8 134 24 152 30C174 38 184 56 180 78C177 96 188 112 180 134C172 156 152 158 136 170C120 182 110 184 94 181C76 178 62 184 44 170C28 158 12 150 12 128C12 110 20 100 15 82C10 58 24 40 44 32C62 25 72 12 96 10Z"/></clipPath>
+</defs>
+<path d="M96 10C122 8 134 24 152 30C174 38 184 56 180 78C177 96 188 112 180 134C172 156 152 158 136 170C120 182 110 184 94 181C76 178 62 184 44 170C28 158 12 150 12 128C12 110 20 100 15 82C10 58 24 40 44 32C62 25 72 12 96 10Z" fill="none" stroke="#3a2a18" stroke-width="18" stroke-linejoin="round"/>
+<path d="M96 10C122 8 134 24 152 30C174 38 184 56 180 78C177 96 188 112 180 134C172 156 152 158 136 170C120 182 110 184 94 181C76 178 62 184 44 170C28 158 12 150 12 128C12 110 20 100 15 82C10 58 24 40 44 32C62 25 72 12 96 10Z" fill="none" stroke="#f7ecd2" stroke-width="13" stroke-linejoin="round"/>
+<path d="M96 10C122 8 134 24 152 30C174 38 184 56 180 78C177 96 188 112 180 134C172 156 152 158 136 170C120 182 110 184 94 181C76 178 62 184 44 170C28 158 12 150 12 128C12 110 20 100 15 82C10 58 24 40 44 32C62 25 72 12 96 10Z" fill="url(#sea)" stroke="#3a2a18" stroke-width="3"/>
+<g clip-path="url(#c)"><circle cx="142" cy="56" r="20" fill="url(#sun)" stroke="#3a2a18" stroke-width="3"/>
+<g fill="none" stroke="#d8f3f5" stroke-width="4" stroke-linecap="round" opacity="0.85"><path d="M30 150q9-7 18 0t18 0"/><path d="M118 162q9-7 18 0t18 0"/><path d="M76 170q8-6 16 0t16 0"/></g>
+<path d="M62 134L104 70q6-8 12 0l42 64Z" fill="url(#peak)" stroke="#3a2a18" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M22 142C36 124 62 118 96 118s62 8 76 24c-12 16-44 22-76 22s-66-6-74-22Z" fill="url(#sand)" stroke="#3a2a18" stroke-width="4"/>
+<g fill="url(#leaf)" stroke="#3a2a18" stroke-width="3"><path d="M104 134q2-22 20-18q6-14 22-4q16 2 14 22Z"/></g>
+<path d="M62 142C66 112 66 90 74 66l13 3c-8 24-8 46-9 74Z" fill="url(#trunk)" stroke="#3a2a18" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M65 122l14 2M67 104l13 3M70 86l13 4" stroke="#3a2a18" stroke-width="2.5"/>
+<g fill="url(#leaf)" stroke="#3a2a18" stroke-width="3.5" stroke-linejoin="round">
+<path d="M80 66C62 46 38 48 24 72c20-10 38-6 56-2Z"/>
+<path d="M80 66C70 38 50 26 30 34c22 4 34 18 46 36Z"/>
+<path d="M80 66C82 40 100 24 122 28c-20 8-30 22-38 42Z"/>
+<path d="M80 66c20-18 46-14 58 12c-18-12-38-10-56-4Z"/>
+<path d="M80 68c20 2 32 16 32 38c-8-16-20-26-36-30Z"/>
+</g>
+<g fill="#8a5528" stroke="#3a2a18" stroke-width="3"><circle cx="74" cy="76" r="8"/><circle cx="89" cy="77" r="8"/></g></g>
+</svg>

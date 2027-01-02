@@ -30,7 +30,6 @@ export function ActionBar({
   error,
   onOpen,
   onClose,
-  onPlay,
   onSwap,
   onBuildShips,
   onClearShips,
@@ -49,7 +48,6 @@ export function ActionBar({
   error?: string;
   onOpen: () => void;
   onClose: () => void;
-  onPlay: () => void;
   onSwap: () => void;
   onBuildShips: () => void;
   onClearShips: () => void;
@@ -157,9 +155,8 @@ export function ActionBar({
 
             <section className="action-group">
               <b>Карты населения</b>
-              <p className="action-hint">Выбрано на руке: {selected.length}. Для розыгрыша нужна 1 карта, для обмена — до 3.</p>
+              <p className="action-hint">Выбрано на руке: {selected.length}. Обменять можно до 3 карт. Чтобы сыграть карту, нажмите на неё в руке дважды.</p>
               <div className="row">
-                <button type="button" disabled={!canMain || selected.length !== 1} onClick={onPlay}>Сыграть карту</button>
                 <button type="button" disabled={!canMain || selected.length < 1 || selected.length > 3} onClick={() => setSwapConfirm(true)}>
                   Поменять карты ({selected.length}/3)
                 </button>

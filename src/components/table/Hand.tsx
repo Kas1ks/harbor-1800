@@ -418,7 +418,7 @@ export function Hand({
 
   return (
     <div className="hand">
-      <h3>Рука</h3>
+      <h3>Рука ({cards.length})</h3>
       <div className="cards">
         {visible.map((id) => {
           const card = CARD_BY_ID[id];

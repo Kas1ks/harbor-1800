@@ -1517,7 +1517,6 @@ button.objective-card {
 .rival-view-island, .rival-view-side { min-width: 0; }
 .rival-view-island.panel,
 .rival-view-side.panel { padding: 8px 10px; }
-.rival-fleet { margin: 0 0 8px; font-size: 13px; }
 .rival-view-side .player-side { overflow: visible; }
 .rival-view .island { gap: 6px; }
 .rival-view .island-mat {
@@ -1533,7 +1532,7 @@ button.objective-card {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
 }
 .rival-view .island-row { grid-template-columns: 48px 1fr; }
 .rival-view .island-cells { justify-content: start; }
@@ -2326,6 +2325,29 @@ button.expedition-half-pick:disabled {
   height: 100%;
   padding: 10px 4px;
 }
+.spectator-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brass);
+  color: #1b140c;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.spectator-board {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.table-shell .spectator-board > * { flex: 0 0 auto; }
+.spectator-follow { align-self: flex-start; }
+.spectator-island { padding: 8px; }
+.spectator-log { padding: 8px 10px; }
+.spectator-log .log { max-height: 220px; overflow: auto; }
+.rival-chip.selected { outline: 2px solid var(--brass); outline-offset: -2px; }
 .mobile-build-hint { display: none; }
 .table-tabs { display: none; }
 .table-hand { grid-area: hand; padding: 8px 10px; overflow: auto; }
@@ -3567,6 +3589,23 @@ button.pay-need.done {
 .turn-timer.mine { background: #2a5a38; }
 .turn-timer.urgent { background: #8d2d2d; color: #fff4ee; }
 .turn-timer.idle { font-weight: 600; opacity: 0.86; }
+.play-times { position: relative; font-size: 13px; }
+.play-times summary { cursor: pointer; white-space: nowrap; }
+.play-times ul {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 180px;
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  background: #0e282e;
+  color: #f4efe4;
+  border: 1px solid #2d555c;
+  border-radius: 10px;
+}
+.play-times li { display: flex; justify-content: space-between; gap: 16px; font-variant-numeric: tabular-nums; }
 .room-lobby {
   display: grid;
   gap: 12px;
@@ -3676,4 +3715,40 @@ button.pay-need.done {
 .table-desktop.log-collapsed .room-chat {
   max-height: 0;
   overflow: hidden;
+}
+
+.construction-token {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%) rotate(-14deg);
+  padding: 1px 5px;
+  border: 2px solid #2a241c;
+  border-radius: 4px;
+  background: #f2c230;
+  color: #2a241c;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pay-need-bar .pay-construction {
+  flex: 0 0 auto;
+  min-width: 54px;
+  min-height: 54px;
+  margin-left: 8px;
+  padding: 5px 8px;
+  border: 2px dashed #8a7a58;
+  border-radius: 10px;
+  background: #fffaf1;
+  color: #2a241c;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pay-need-bar .pay-construction[aria-pressed="true"] {
+  border: 2px solid #2a241c;
+  background: #f2c230;
 }

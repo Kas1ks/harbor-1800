@@ -69,7 +69,7 @@ function useJustOpenedNewWorld(player: PlayerState) {
   return opening;
 }
 
-function shipTokenCount(player: PlayerState, kind: "trade" | "explore", placedOnly: boolean) {
+export function shipTokenCount(player: PlayerState, kind: "trade" | "explore", placedOnly: boolean) {
   const placed = placedOnly ? new Set(player.cells.map((cell) => cell.tileUid).filter(Boolean)) : null;
   const ships = player.tiles
     .filter((tile) => tile.kind === "ship" && tile.shipKind === kind && (!placed || placed.has(tile.uid)))

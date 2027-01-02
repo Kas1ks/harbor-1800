@@ -1,34 +1,33 @@
 "use client";
 
+import { shipTokenCount } from "@/components/table/PlayerSide";
 import { TierIcon, TokenIcon } from "@/game/icons";
 import type { PlayerState } from "@/game/types";
 import { TIERS } from "@/game/types";
-
-export function fleetStrength(player: PlayerState) {
-  return player.tiles
-    .filter((tile) => tile.kind === "ship")
-    .reduce((sum, tile) => sum + (tile.strength ?? 0), 0);
-}
 
 export function RivalStrip({
   players,
   current,
   onOpen,
+  title = "Соперники",
+  selected,
 }: {
   players: PlayerState[];
   current: number;
   onOpen: (seat: number) => void;
+  title?: string;
+  selected?: number;
 }) {
   return (
     <div className="rival-strip panel">
-      <h2>Соперники</h2>
+      <h2>{title}</h2>
       <div className="rival-strip-list">
         {players.map((player) => {
           const theirTurn = current === player.seat;
           return (
             <button
               type="button"
-              className={`rival-chip${theirTurn ? " turn" : ""}`}
+              className={`rival-chip${theirTurn ? " turn" : ""}${selected === player.seat ? " selected" : ""}`}
               key={player.seat}
               onClick={() => onOpen(player.seat)}
               aria-label={`Открыть остров ${player.name}`}
@@ -47,7 +46,8 @@ export function RivalStrip({
                     </span>
                   ))}
                 </span>
-                <span className="stat" title="Сила флота">флот {fleetStrength(player)}</span>
+                <span className="stat" title="Торговля"><TokenIcon kind="trade" /> {shipTokenCount(player, "trade", true)}</span>
+                <span className="stat" title="Исследование"><TokenIcon kind="explore" /> {shipTokenCount(player, "explore", true)}</span>
                 <span className="stat">рука {player.hand.length}</span>
                 {player.fireworks && <span className="stat">фейерверк</span>}
               </span>

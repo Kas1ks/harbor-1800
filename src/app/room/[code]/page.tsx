@@ -11,19 +11,21 @@ import { ObjectiveCard } from "@/components/table/ObjectiveCard";
 import { PlayerSide } from "@/components/table/PlayerSide";
 import { RivalStrip } from "@/components/table/RivalStrip";
 import { RivalView } from "@/components/table/RivalView";
-import { RoomChat } from "@/components/table/RoomChat";
+import { isOwnMessage, RoomChat } from "@/components/table/RoomChat";
+import { SpectatorBoard } from "@/components/table/SpectatorBoard";
 import { ExpeditionScore } from "@/components/table/ExpeditionScore";
 import { ScoreTable } from "@/components/table/ScoreTable";
 import { ShiftEndDialog, type ShiftRecall } from "@/components/table/ShiftEndDialog";
 import { SupplyBoard } from "@/components/table/SupplyBoard";
 import { TableTabs, type TableTab } from "@/components/table/TableTabs";
 import { TurnTimer } from "@/components/table/TurnTimer";
+import { PlayTimes } from "@/components/table/PlayTimes";
 import { applyCatalog, CARD_BY_ID, GOOD_NAME, INDUSTRY_BY_ID, OBJECTIVE_BY_ID, RECALL_COST, SHIP_BY_ID, SHIPYARD_BY_ID } from "@/game/data";
 import { TURN_LIMITS, turnLimitLabel } from "@/game/social";
 import { actionNeed, canSkipAbsent, canTakeMainAction, needsWorkerPay, planPayment, previewPayment } from "@/game/engine";
 import type { GameAction, GameState, PayChoice, PlayerState, PlacedTile, Supply, Tier } from "@/game/types";
 import { TIER_LABEL, TIERS } from "@/game/types";
-import { applyPayDraft, applyRecallDraft, applyWorkDraft, canAssignWorkplace, canBuyGood, EMPTY_PAY, goodsLeft, produceWithoutGood } from "@/components/table/payDraft";
+import { applyPayDraft, applyRecallDraft, applyWorkDraft, canAssignWorkplace, canBuyGood, EMPTY_PAY, goodsLeft, withPurchase } from "@/components/table/payDraft";
 import { planUpgrades, type WorkplacePick } from "@/game/upgrade";
 import { FestivalFx, useFestivalFx } from "@/components/table/festivalFx";
 import { useCardMotion } from "@/components/table/useCardMotion";
@@ -96,6 +98,7 @@ export default function RoomPage() {
   const code = String(params.code ?? "").toUpperCase();
   const [state, setState] = useState<GameState | null>(null);
   const [seat, setSeat] = useState<number | null>(null);
+  const [spectatorId, setSpectatorId] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [cell, setCell] = useState("");
@@ -104,6 +107,7 @@ export default function RoomPage() {
   const [shiftOpen, setShiftOpen] = useState(false);
   const [shiftRecalls, setShiftRecalls] = useState<ShiftRecall[]>([]);
   const [joinName, setJoinName] = useState("Игрок");
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatSeenId, setChatSeenId] = useState(0);
@@ -142,8 +146,30 @@ export default function RoomPage() {
   const [saleNotice, setSaleNotice] = useState<{ buyer: string; good: string; gold: number } | null>(null);
   const [lastRoundOpen, setLastRoundOpen] = useState(false);
 
-  function leaveGame() {
-    if (!window.confirm("Выйти из партии?")) return;
+  async function leaveGame() {
+    const freesSeat = state?.phase === "lobby" && seat !== null;
+    const watcher = seat === null && spectatorId !== null;
+    const question = freesSeat ? "Выйти из комнаты? Ваше место освободится." : watcher ? "Перестать смотреть партию?" : "Выйти из партии?";
+    if (!window.confirm(question)) return;
+    if (freesSeat || watcher) {
+      viewGen.current += 1;
+      try {
+        const res = await fetch(`/api/rooms/${code}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", ...roomAuthHeaders(currentSeatKey()) },
+          body: JSON.stringify({ type: "leave", seatKey: currentSeatKey() }),
+        });
+        // 403 and 404 mean there is no seat left to free.
+        if (!res.ok && res.status !== 403 && res.status !== 404) {
+          const data = await res.json();
+          setError(data.error ?? "Не удалось выйти");
+          return;
+        }
+      } catch {
+        setError("Связь пропала");
+        return;
+      }
+    }
     router.push("/");
   }
 
@@ -174,6 +200,7 @@ export default function RoomPage() {
       if (typeof data.version === "number") versionRef.current = data.version;
       setState(data.state);
       setSeat(data.seat);
+      setSpectatorId(data.spectatorId ?? null);
       setCanHostUndo(!!data.canHostUndo);
       setError((current) => current === "Связь пропала" ? "" : current);
     } catch {
@@ -314,6 +341,7 @@ export default function RoomPage() {
       setActionNonce((current) => current + 1);
       setState(data.state);
       setSeat(data.seat);
+      setSpectatorId(data.spectatorId ?? null);
       setCanHostUndo(!!data.canHostUndo);
       if (typeof data.serverNow === "number") {
         setServerNow(data.serverNow);
@@ -324,6 +352,34 @@ export default function RoomPage() {
       setError("Связь пропала");
       return false;
     }
+  }
+
+  /** Takes a free seat or joins as a spectator. */
+  async function enter(type: "join" | "watch") {
+    setError("");
+    const key = currentSeatKey();
+    try {
+      const res = await fetch(`/api/rooms/${code}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...roomAuthHeaders(key) },
+        body: JSON.stringify({ type, name: joinName, seatKey: key || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) return setError(data.error ?? (type === "join" ? "Не удалось занять место" : "Не удалось войти зрителем"));
+      localStorage.setItem(`seat-${code}`, data.seatKey);
+      sessionStorage.setItem(`seat-${code}`, data.seatKey);
+      versionRef.current = 0;
+      refresh();
+    } catch {
+      setError("Связь пропала");
+    }
+  }
+
+  async function rename(name: string) {
+    if (!await send({ type: "rename", name })) return;
+    // The home page offers this name next time.
+    localStorage.setItem("harbor-name", name);
+    setNameDraft(null);
   }
 
   function hostUndo() {
@@ -365,6 +421,7 @@ export default function RoomPage() {
       if (typeof data.version === "number") versionRef.current = data.version;
       setState(data.state);
       setSeat(data.seat);
+      setSpectatorId(data.spectatorId ?? null);
       setCanHostUndo(!!data.canHostUndo);
       if (typeof data.serverNow === "number") {
         setServerNow(data.serverNow);
@@ -407,7 +464,8 @@ export default function RoomPage() {
   myTurnRef.current = !!myTurn;
   const canMain = !!myTurn && !!state && canTakeMainAction(state);
   const selectedCell = me?.cells.find((item) => item.id === cell) ?? null;
-  const inGame = !!state && state.phase !== "lobby" && !!me;
+  const watching = !me && spectatorId !== null;
+  const inGame = !!state && state.phase !== "lobby" && (!!me || watching);
   const rival = rivalSeat === null ? null : state?.players.find((p) => p.seat === rivalSeat) ?? null;
   const viewingRival = !!rival && rival.seat !== seat;
   const festival = useFestivalFx(state, seat, viewingRival && rival ? rival.seat : seat, () => {
@@ -417,7 +475,7 @@ export default function RoomPage() {
   const lastChatId = chatMessages[chatMessages.length - 1]?.id ?? 0;
   const unreadChat = chatOpen
     ? 0
-    : chatMessages.filter((message) => message.id > chatSeenId && message.seat !== seat).length;
+    : chatMessages.filter((message) => message.id > chatSeenId && !isOwnMessage(message, seat, spectatorId)).length;
   const turnLimitSec = state?.turnLimitSec ?? 0;
 
   useEffect(() => {
@@ -495,7 +553,9 @@ export default function RoomPage() {
 
   function requestAct(action: GameAction) {
     action = withRemove(action);
-    if (state && needsWorkerPay(actionNeed(state, action))) {
+    // With the house rule on, the pay bar also asks about the «Стройка» token, so a free building opens it too.
+    const asksToken = !!state?.constructionRule && action.type === "expandIndustry";
+    if (state && (asksToken || needsWorkerPay(actionNeed(state, action)))) {
       setActionsOpen(false);
       setMarketOpen(false);
       setObjectivesOpen(false);
@@ -772,18 +832,11 @@ export default function RoomPage() {
   }
 
   function onPayBuy(good: string, fromSeat?: number) {
-    if (!state || seat === null || !me) return;
+    if (!state || seat === null || !me || !payNeed) return;
     setPay((current) => {
-      const trades = [...(current.trades ?? [])];
-      const index = trades.findIndex((trade) => trade.good === good);
-      if (fromSeat == null) {
-        if (index >= 0) trades.splice(index, 1);
-        return { ...current, trades };
-      }
-      if (!canBuyGood(state, seat, good, current) && index < 0) return current;
-      if (index >= 0) trades[index] = { good, fromSeat };
-      else trades.push({ good, fromSeat });
-      return { ...current, trades, produce: produceWithoutGood(me, current.produce, good) };
+      if (fromSeat == null) return { ...current, trades: (current.trades ?? []).filter((trade) => trade.good !== good) };
+      if (!canBuyGood(state, seat, good, current)) return current;
+      return withPurchase(payNeed, me, current, good, fromSeat);
     });
   }
 
@@ -894,6 +947,9 @@ export default function RoomPage() {
     const filled = state.seats.filter((item) => item.filled).length;
     const openSeats = state.seats.length - filled;
     const host = seat === state.hostSeat;
+    const myName = seat === null ? "" : state.seats[seat]?.name ?? "";
+    const newName = nameDraft ?? myName;
+    const canRename = !!newName.trim() && newName !== myName;
     return (
       <main className="lobby room-wait">
         <div className="lobby-stage">
@@ -960,6 +1016,21 @@ export default function RoomPage() {
               ) : (
                 <p className="room-wait-note">Таймер хода: {turnLimitLabel(turnLimitSec)}</p>
               )}
+              {host ? (
+                <label className="lobby-field">
+                  <span>Жетон «Стройка»</span>
+                  <select
+                    value={state.constructionRule ? "on" : "off"}
+                    onChange={(event) => void send({ type: "construction", on: event.target.value === "on" })}
+                    aria-label="Жетон «Стройка»"
+                  >
+                    <option value="off">Выключен</option>
+                    <option value="on">Включён</option>
+                  </select>
+                </label>
+              ) : (
+                <p className="room-wait-note">Жетон «Стройка»: {state.constructionRule ? "включён" : "выключен"}</p>
+              )}
             </div>
 
             <p className="room-wait-hint">
@@ -984,28 +1055,33 @@ export default function RoomPage() {
               <p className="room-wait-hint">Для старта нужны хотя бы два игрока. Добавьте бота или дождитесь друга.</p>
             )}
 
+            {(state.spectators?.length ?? 0) > 0 && (
+              <p className="room-wait-note">
+                Зрители: {state.spectators?.map((item) => item.id === spectatorId ? `${item.name} (вы)` : item.name).join(", ")}
+              </p>
+            )}
+
             {seat === null && (
-              <div className="room-wait-join">
-                <input value={joinName} onChange={(e) => setJoinName(e.target.value)} aria-label="Имя" />
-                <button type="button" onClick={async () => {
-                  const key = currentSeatKey();
-                  try {
-                    const res = await fetch(`/api/rooms/${code}`, {
-                      method: "POST",
-                      headers: { "content-type": "application/json", ...roomAuthHeaders(key) },
-                      body: JSON.stringify({ type: "join", name: joinName, seatKey: key || undefined }),
-                    });
-                    const data = await res.json();
-                    if (!res.ok) return setError(data.error ?? "Не удалось занять место");
-                    localStorage.setItem(`seat-${code}`, data.seatKey);
-                    sessionStorage.setItem(`seat-${code}`, data.seatKey);
-                    versionRef.current = 0;
-                    refresh();
-                  } catch {
-                    setError("Связь пропала");
-                  }
-                }}>Занять свободное место</button>
+              <div className={`room-wait-join${watching ? " watching" : ""}`}>
+                <input value={joinName} onChange={(e) => setJoinName(e.target.value)} aria-label="Имя" maxLength={24} />
+                <button type="button" disabled={openSeats === 0} onClick={() => void enter("join")}>Занять свободное место</button>
+                {!watching && <button type="button" onClick={() => void enter("watch")}>Войти зрителем</button>}
               </div>
+            )}
+            {seat !== null && (
+              <form
+                className="room-wait-join rename"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (canRename) void rename(newName);
+                }}
+              >
+                <input value={newName} onChange={(e) => setNameDraft(e.target.value)} aria-label="Ваше имя" maxLength={24} />
+                <button type="submit" disabled={!canRename}>Сменить имя</button>
+              </form>
+            )}
+            {seat !== null && !host && (
+              <button type="button" className="room-wait-stand" onClick={() => void send({ type: "stand" })}>Освободить место и смотреть</button>
             )}
 
             {error && <p className="lobby-error" role="alert">{error}</p>}
@@ -1015,7 +1091,8 @@ export default function RoomPage() {
               <RoomChat
                 messages={chatMessages}
                 seat={seat}
-                canSend={seat !== null}
+                spectatorId={spectatorId}
+                canSend={seat !== null || watching}
                 onSend={sendChat}
               />
             </section>
@@ -1031,6 +1108,7 @@ export default function RoomPage() {
         {inGame ? (
           <>
             <div className="table-top-line">
+              {watching && <span className="spectator-badge">Вы зритель</span>}
               <p className="muted">
                 Комната {code}
                 <button type="button" className="copy-code" onClick={() => void copyCode()}>
@@ -1059,6 +1137,13 @@ export default function RoomPage() {
                 active={state.phase === "playing"}
                 mine={!!myTurn}
                 onExpire={onTurnExpire}
+              />
+              <PlayTimes
+                players={state.players}
+                current={state.current}
+                startedAt={state.turnStartedAt}
+                serverNow={serverNow}
+                receivedAt={receivedAt}
               />
               {state.phase === "finished" && state.scores && (
                 <button type="button" className="score-launch" onClick={() => setScoreOpen(true)}>
@@ -1171,32 +1256,15 @@ export default function RoomPage() {
           </div>
         )}
         {error && <p className="error">{error}</p>}
-        {seat === null && (
+        {seat === null && !watching && (
           <div className="row">
-            <input value={joinName} onChange={(e) => setJoinName(e.target.value)} aria-label="Имя" />
-            <button onClick={async () => {
-              const key = currentSeatKey();
-              try {
-                const res = await fetch(`/api/rooms/${code}`, {
-                  method: "POST",
-                  headers: { "content-type": "application/json", ...roomAuthHeaders(key) },
-                  body: JSON.stringify({ type: "join", name: joinName, seatKey: key || undefined }),
-                });
-                const data = await res.json();
-                if (!res.ok) return setError(data.error ?? "Не удалось занять место");
-                localStorage.setItem(`seat-${code}`, data.seatKey);
-                sessionStorage.setItem(`seat-${code}`, data.seatKey);
-                versionRef.current = 0;
-                refresh();
-              } catch {
-                setError("Связь пропала");
-              }
-            }}>Занять свободное место</button>
+            <input value={joinName} onChange={(e) => setJoinName(e.target.value)} aria-label="Имя" maxLength={24} />
+            <button type="button" onClick={() => void enter("watch")}>Смотреть партию</button>
           </div>
         )}
       </section>
 
-      {!me && <p className="panel" style={{ marginTop: 14 }}>Стол открыт, но ваше место не найдено. Займите свободное место или откройте комнату с того же браузера, где начинали партию.</p>}
+      {!me && !watching && <p className="panel" style={{ marginTop: 14 }}>Партия уже идёт. Можно смотреть её зрителем. Если вы играли за этим столом, откройте комнату с того же браузера, где начинали.</p>}
 
       {saleNotice && (
         <div className="sale-overlay" role="dialog" aria-modal="true" aria-labelledby="sale-title" onClick={() => setSaleNotice(null)}>
@@ -1229,8 +1297,10 @@ export default function RoomPage() {
         </div>
       )}
 
-      {inGame && me && (
+      {inGame && (
         <div className="table-stage">
+          {!me && <SpectatorBoard players={state.players} current={state.current} log={state.log} />}
+          {me && (<>
           {state.phase === "playing" && state.endTriggeredBy !== null && !state.finalRound && (
             <div className="last-round-banner panel" role="status">
               <p>
@@ -1278,6 +1348,9 @@ export default function RoomPage() {
                   onConfirm={confirmPendingPay}
                   confirmReady={payConfirmReady && !payClosing}
                   onBuy={onPayBuy}
+                  onConstruction={(construction) => setPendingPay((current) => (
+                    current?.type === "expandIndustry" ? { ...current, construction } : current
+                  ))}
                 />
               ) : (
                 <h2 className="island-title">Свой остров</h2>
@@ -1454,11 +1527,6 @@ export default function RoomPage() {
               error={error}
               onOpen={() => setActionsOpen(true)}
               onClose={() => setActionsOpen(false)}
-              onPlay={() => {
-                if (selected.length !== 1) return;
-                if (window.matchMedia("(max-width: 860px)").matches) setMobileTab("island");
-                requestAct({ type: "play", cardUid: selected[0], pay: {} });
-              }}
               onSwap={() => {
                 act({ type: "swap", cardUids: selected });
                 setSelected([]);
@@ -1539,6 +1607,7 @@ export default function RoomPage() {
             </div>
           )}
         </div>
+          </>)}
 
           <div
             className={`market-overlay${marketOpen || supplyOpen || objectivesOpen || chatOpen ? " open" : ""}`}
@@ -1589,7 +1658,7 @@ export default function RoomPage() {
               newWorldDeck={state.newWorldDeck}
             />
           </section>
-          <section
+          {me && <section
             id="market-drawer"
             className={`market-drawer table-field panel${marketOpen ? " open" : ""}`}
             aria-hidden={!marketOpen}
@@ -1623,7 +1692,7 @@ export default function RoomPage() {
                 setActionsOpen(true);
               }}
             />
-          </section>
+          </section>}
           <section
             id="chat-drawer"
             className={`chat-drawer panel${chatOpen ? " open" : ""}`}
@@ -1637,36 +1706,10 @@ export default function RoomPage() {
             <RoomChat
               messages={chatMessages}
               seat={seat}
-              canSend={seat !== null}
+              spectatorId={spectatorId}
+              canSend={seat !== null || watching}
               onSend={sendChat}
             />
-          </section>
-        </div>
-      )}
-
-      {inGame && !me && (
-        <div className="table-stage">
-          <div
-            className={`market-overlay${objectivesOpen ? " open" : ""}`}
-            onClick={() => setObjectivesOpen(false)}
-          />
-          <section
-            id="objectives-drawer"
-            className={`objectives-drawer panel${objectivesOpen ? " open" : ""}`}
-            aria-hidden={!objectivesOpen}
-            inert={!objectivesOpen}
-          >
-            <div className="market-drawer-head">
-              <h2>Задания партии</h2>
-              <button type="button" className="market-close" onClick={() => setObjectivesOpen(false)}>Закрыть</button>
-            </div>
-            <div className="objective-row" aria-label="Задания партии">
-              {state.objectives.map((id) => {
-                const objective = OBJECTIVE_BY_ID[id];
-                if (!objective) return null;
-                return <ObjectiveCard key={id} objective={objective} used={false} canUse={false} />;
-              })}
-            </div>
           </section>
         </div>
       )}
@@ -1686,7 +1729,7 @@ export default function RoomPage() {
       )}
 
       {inGame && me && !viewingRival && (
-        <TableTabs tab={mobileTab} onTab={setMobileTab} />
+        <TableTabs tab={mobileTab} onTab={setMobileTab} handCount={me.hand.length} />
       )}
 
       {lastRoundOpen && state.phase === "playing" && state.finalRound && (

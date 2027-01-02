@@ -1,9 +1,9 @@
 import { parseGameAction } from "./parseAction";
 import { CARD_BY_ID, hiddenHandDeck, isHiddenHandCard } from "./data";
-import { applyAction, buildScores, canSkipAbsent, createLobby, fillSeat, planPayment, skipAbsent, startGame, viewFor } from "./engine";
+import { applyAction, buildScores, canSkipAbsent, createLobby, fillSeat, goodBuyOffers, planPayment, setConstructionRule, skipAbsent, startGame, viewFor } from "./engine";
 import { ABSENT_AFTER_MS } from "./social";
 import { cardProblem } from "./cardTable";
-import { bundledCatalog } from "./data";
+import { bundledCatalog, INDUSTRIES, PRINTED } from "./data";
 import type { GameState } from "./types";
 import { assert, finish, throws } from "./assert";
 
@@ -168,6 +168,27 @@ stuck.expeditionPicks = [[], null];
 stuck.waitingSince = Date.now();
 assert(!canSkipAbsent(stuck, 1, later), "кто сам не выбрал, других не торопит");
 assert(skipAbsent(stuck, 0, later).phase === "finished", "подсчёт завершается без отсутствующего");
+
+const shop = INDUSTRIES.find((item) => !item.printed && !item.costCubes && item.cost.length > 0 && !PRINTED.some((printed) => printed.output === item.output))!;
+const build = { type: "expandIndustry" as const, industryId: shop.id, cellId: "h-coast-1", pay: {}, construction: true };
+const closedLobby = createLobby(2, "Хост", 96);
+fillSeat(closedLobby, 1, "Игрок 2", false);
+setConstructionRule(closedLobby, true);
+startGame(closedLobby, 0);
+closedLobby.players[0].freeGoods = [...shop.cost];
+const built = applyAction(closedLobby, 0, parseGameAction(build));
+assert(built.players[0].tiles.some((tile) => tile.defId === shop.id && tile.underConstruction), "жетон «Стройка» лежит на новом здании");
+assert(goodBuyOffers(built, 1, shop.output).length === 0, "под жетоном другие не покупают");
+const theirTurn = applyAction(built, 0, { type: "endTurn" });
+assert(goodBuyOffers(theirTurn, 1, shop.output).length === 0, "жетон держится на чужом ходу");
+const back = applyAction(applyAction(theirTurn, 1, { type: "festival" }), 1, { type: "endTurn" });
+assert(back.players[0].tiles.every((tile) => !tile.underConstruction), "в начале своего хода жетон снимается");
+assert(goodBuyOffers(back, 1, shop.output).length === 1, "после круга здание снова доступно");
+const open = applyAction(closedLobby, 0, { ...build, construction: false });
+assert(goodBuyOffers(open, 1, shop.output).length === 1, "без жетона здание доступно сразу");
+const noRule = table(2, 97);
+noRule.players[0].freeGoods = [...shop.cost];
+throws(() => applyAction(noRule, 0, build), "при выключенном правиле жетон положить нельзя");
 
 const decks = bundledCatalog();
 assert([...decks.basic, ...decks.advanced, ...decks.newWorldCards].every((card) => cardProblem(card) === null), "готовые колоды проходят проверку");

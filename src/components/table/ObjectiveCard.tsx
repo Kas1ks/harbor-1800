@@ -8,14 +8,8 @@ import { TIERS } from "@/game/types";
 
 function IslandMark({ world }: { world: "old" | "new" }) {
   const label = world === "old" ? "Остров Старого Света" : "Остров Нового Света";
-  const fill = world === "old" ? "#c5b07a" : "#3f8f6b";
-  return (
-    <svg className="icon objective-island" viewBox="0 0 32 32" role="img" aria-label={label}>
-      <title>{label}</title>
-      <ellipse cx="16" cy="22" rx="12" ry="5" fill="#7aa0b0" />
-      <path d="M6 20c2-8 8-13 10-13s8 5 10 13c-3 2-7 3-10 3s-7-1-10-3Z" fill={fill} stroke="#2a241c" strokeWidth="1.2" />
-    </svg>
-  );
+  // eslint-disable-next-line @next/next/no-img-element -- small local icons need no optimizer
+  return <img className="icon objective-island" src={`/icons/tokens/island-${world}.svg`} alt={label} title={label} draggable={false} />;
 }
 
 function MajorityMark({ metric }: { metric: MajorityMetric }) {

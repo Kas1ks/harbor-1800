@@ -12,9 +12,11 @@ export type TableTab = (typeof TABLE_TABS)[number]["id"];
 export function TableTabs({
   tab,
   onTab,
+  handCount,
 }: {
   tab: TableTab;
   onTab: (tab: TableTab) => void;
+  handCount: number;
 }) {
   return (
     <nav className="table-tabs" aria-label="Зоны стола">
@@ -27,6 +29,7 @@ export function TableTabs({
           onClick={() => onTab(item.id)}
         >
           {item.label}
+          {item.id === "hand" && ` (${handCount})`}
         </button>
       ))}
     </nav>

@@ -4,6 +4,7 @@ import { runBots } from "./bot";
 import type { GameState } from "./types";
 import { canAddUpgradeStep } from "./upgrade";
 import { assert, finish, throws } from "./assert";
+import { EMPTY_PAY, goodsLeft, withPurchase } from "../components/table/payDraft";
 
 function fresh(seed: number): GameState {
   const lobby = createLobby(2, "Хост", seed);
@@ -116,6 +117,18 @@ assert(goodBuyOffers(buyState, 0, "glass").some((offer) => offer.fromSeat === 1)
 const ownTimber = fresh(31);
 assert(planPayment(ownTimber, 0, { goods: ["timber"], cubes: {}, trade: 0, explore: 0, gold: 0 }, { manual: true, produce: [], trades: [{ good: "timber", fromSeat: 1 }] }).ok, "древесину можно купить, даже если она производится на своём острове");
 assert(!planPayment(ownTimber, 0, { goods: ["timber"], cubes: {}, trade: 0, explore: 0, gold: 0 }, { manual: true, produce: [], trades: [] }).ok, "без назначения и без покупки древесина на острове не списывается сама");
+// Three ships need three timber and three sails: two of each are produced at home, the third is bought.
+const fleet = fresh(31);
+const fleetNeed = actionNeed(fleet, { type: "expandShips", ships: ["a", "b", "c"].map((cellId) => ({ shipId: "trade1", cellId })), pay: {} })!;
+const homeTile = (defId: string) => fleet.players[0].tiles.find((tile) => tile.defId === defId)!.uid;
+const homeMade = { ...EMPTY_PAY, produce: [homeTile("print_timber"), homeTile("print_timber"), homeTile("print_sails"), homeTile("print_sails")] };
+const boughtTimber = withPurchase(fleetNeed, fleet.players[0], homeMade, "timber", 1);
+assert(boughtTimber.produce?.length === 4, "покупка третьей древесины не снимает своё производство");
+assert(goodsLeft(fleetNeed, fleet.players[0], boughtTimber).timber === 0, "древесины хватает на три корабля");
+const replacedOne = withPurchase(fleetNeed, fleet.players[0], { ...EMPTY_PAY, produce: [homeTile("print_timber")] }, "timber", 1);
+assert(replacedOne.produce?.length === 1, "при нехватке покупка добавляется к своему производству");
+const coveredTimber = withPurchase({ ...fleetNeed, goods: ["timber", "timber"] }, fleet.players[0], { ...EMPTY_PAY, produce: [homeTile("print_timber"), homeTile("print_timber")] }, "timber", 1);
+assert(coveredTimber.produce?.length === 1, "покупка заменяет одну свою единицу, а не все");
 assert(HIRE_COST.artisan.join() === "bricks,coal,goods", "красный рабочий стоит кирпичи, уголь и товары");
 assert(HIRE_COST.engineer.join() === "goods,coal,steel,windows", "фиолетовый рабочий стоит товары, уголь, балки и окна");
 assert(HIRE_COST.investor.join() === "goods,coal,steel,windows,furCoat", "бирюзовый рабочий стоит товары, уголь, балки, окна и шубу");
@@ -1057,11 +1070,17 @@ assert(social.turnLimitSec === 0, "создатель может выключи�
 setTurnLimit(social, 90);
 startGame(social, 0);
 assert(typeof social.turnStartedAt === "number", "после старта запускается таймер хода");
+const untimed = createLobby(2, "Хост", 1, 0);
+fillSeat(untimed, 1, "Гость", false);
+startGame(untimed);
+assert(typeof untimed.turnStartedAt === "number", "длительность хода считается и без таймера");
+assert(!turnExpired(untimed, untimed.turnStartedAt! + 3_600_000), "без таймера ход не истекает");
 assert(!turnExpired(social, social.turnStartedAt! + 10_000), "до конца таймера ход ещё идёт");
 social.turnStartedAt = Date.now() - 91_000;
 assert(turnExpired(social), "просроченный ход определяется сервером");
 const timed = applyTimeout(social);
 assert(timed.current === 1, "по таймеру ход переходит дальше");
+assert((timed.players[0].timeMs ?? 0) >= 91_000, "время хода прибавляется к общему времени игрока");
 assert(timed.log.some((line) => line.includes("не успел сходить")), "таймаут записывается в журнал");
 assert(timed.players[0].exhausted.farmer + timed.players[0].exhausted.worker >= 0, "таймаут без хода устраивает фестиваль и завершает ход");
 const staleSocial = createLobby(2, "Хост", 3);

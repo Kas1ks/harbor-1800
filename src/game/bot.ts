@@ -14,7 +14,7 @@ import {
   UPGRADE_COST,
   UPGRADE_CUBE_COST,
 } from "./data";
-import { applyAction, bestExpeditionPicks, buildScores, canTakeMainAction, cubeTotal, expeditionFillNeed, planPayment, viewFor } from "./engine";
+import { applyAction, bestExpeditionPicks, buildScores, canTakeMainAction, cubeTotal, expeditionFillNeed, goodBuyOffers, islandProduces, planPayment, tradePower, viewFor } from "./engine";
 import type { CardDef, GameAction, GameState, ObjectiveKind, PlayerState, PlacedTile, Tier } from "./types";
 import { TIERS } from "./types";
 
@@ -875,6 +875,26 @@ function chooseMainAction(state: GameState): GameAction {
   return best ?? swapAction(state, p) ?? { type: "festival" };
 }
 
+/**
+ * House rule «Стройка»: a sale pays the owner, so the bot closes a new building only when a rival
+ * without their own production could buy the good right now and has no other seller.
+ */
+export function withConstruction(state: GameState, action: GameAction): GameAction {
+  if (!state.constructionRule || action.type !== "expandIndustry") return action;
+  const built = tryAct(state, action);
+  if (!built) return action;
+  const seat = state.current;
+  const good = INDUSTRY_BY_ID[action.industryId].output;
+  // The bot's own purchases this turn do not limit what a rival may buy on theirs.
+  const open = { ...built, traded: [] };
+  const denies = open.players.some((rival) => {
+    if (rival.seat === seat || islandProduces(rival, good)) return false;
+    const offers = goodBuyOffers(open, rival.seat, good);
+    return offers.length === 1 && offers[0].fromSeat === seat && offers[0].cost <= tradePower(open, rival.seat);
+  });
+  return denies ? { ...action, construction: true } : action;
+}
+
 export function chooseBotAction(state: GameState): GameAction {
   const p = me(state);
   const activated = activateChoice(state, p);
@@ -884,7 +904,7 @@ export function chooseBotAction(state: GameState): GameAction {
   if (objective) return objective;
 
   if (!canTakeMainAction(state)) return { type: "endTurn" };
-  return chooseMainAction(state);
+  return withConstruction(state, chooseMainAction(state));
 }
 
 function scoreBots(state: GameState): GameState {

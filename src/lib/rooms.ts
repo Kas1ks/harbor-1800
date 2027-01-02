@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { addChat, applyAction, applyTimeout, createLobby, ensureHomeIsland, ensureSocial, fillSeat, setLobbyBotCount, setTurnLimit, skipAbsent, startGame, turnExpired, viewFor } from "@/game/engine";
+import { addChat, addSpectator, addSpectatorChat, removeSpectator, applyAction, applyTimeout, bankTurnTime, createLobby, ensureHomeIsland, ensureSocial, fillSeat, leaveLobby, renameSeat, setConstructionRule, setLobbyBotCount, setTurnLimit, skipAbsent, startGame, turnExpired, viewFor } from "@/game/engine";
 import { runBots } from "@/game/bot";
 import type { GameAction, GameState } from "@/game/types";
 import { sql, withSqlTx, type SqlQuery } from "./db";
@@ -55,6 +55,7 @@ export async function purgeStaleRooms(query: SqlQuery = sql) {
   await ensureHistory(query);
   await query(`delete from room_history where code in (${stale})`, [ROOM_TTL_DAYS]);
   await query(`delete from room_seats where code in (${stale})`, [ROOM_TTL_DAYS]);
+  await query(`delete from room_spectators where code in (${stale})`, [ROOM_TTL_DAYS]);
   await query(`delete from rooms where updated_at < now() - ($1::int * interval '1 day')`, [ROOM_TTL_DAYS]);
 }
 
@@ -72,8 +73,8 @@ function noteUndo(state: GameState) {
   if (state.log.length > 80) state.log.shift();
 }
 
-function allowChat(room: string, seat: number): boolean {
-  const key = `${room}:${seat}`;
+function allowChat(room: string, author: string): boolean {
+  const key = `${room}:${author}`;
   const now = Date.now();
   chatHits.harborChatHits ??= new Map();
   pruneHits(chatHits.harborChatHits, now, CHAT_WINDOW_MS);
@@ -92,7 +93,12 @@ function keepRoomSocial(previous: GameState, live: GameState) {
   ensureSocial(live);
   previous.chat = live.chat;
   previous.chatSeq = live.chatSeq;
+  previous.spectators = live.spectators;
+  previous.spectatorSeq = live.spectatorSeq;
   previous.turnLimitSec = live.turnLimitSec;
+  // Time already spent stays counted, including the turn being rolled back.
+  bankTurnTime(live);
+  for (const player of previous.players) player.timeMs = live.players[player.seat]?.timeMs;
   previous.turnStartedAt = live.phase === "playing" ? Date.now() : null;
   previous.waitingSince = Date.now();
 }
@@ -218,12 +224,77 @@ export async function seatFor(room: string, seatKey: string): Promise<number | n
   return rows[0]?.seat ?? null;
 }
 
+export async function spectatorFor(room: string, seatKey: string): Promise<number | null> {
+  if (!seatKey) return null;
+  const rows = await sql<{ spectator_id: number }>("select spectator_id from room_spectators where code = $1 and seat_key = $2", [room, seatKey]);
+  return rows[0]?.spectator_id ?? null;
+}
+
+/** Drops the spectator record behind this key, if there is one. Returns whether the state changed. */
+async function dropSpectator(query: SqlQuery, room: string, state: GameState, seatKey: string) {
+  const rows = await query<{ spectator_id: number }>(
+    "delete from room_spectators where code = $1 and seat_key = $2 returning spectator_id",
+    [room, seatKey],
+  );
+  if (!rows[0]) return false;
+  removeSpectator(state, rows[0].spectator_id);
+  return true;
+}
+
+async function insertSpectator(query: SqlQuery, room: string, state: GameState, seatKey: string, name: string) {
+  const spectator = addSpectator(state, name);
+  await query(
+    "insert into room_spectators (code, seat_key, spectator_id, display_name) values ($1, $2, $3, $4)",
+    [room, seatKey, spectator.id, spectator.name],
+  );
+}
+
+export async function watchRoom(room: string, name: string, presentedKey: string) {
+  if (presentedKey) {
+    // A seated player simply returns to their seat.
+    if (await seatFor(room, presentedKey) !== null) return { seatKey: presentedKey };
+    if (await spectatorFor(room, presentedKey) !== null) return { seatKey: presentedKey };
+  }
+  const seatKey = newSeatKey();
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    await insertSpectator(query, room, loaded.state, seatKey, name);
+    await save(room, loaded.version, loaded.state, query);
+  });
+  return { seatKey };
+}
+
+export async function unwatchRoom(room: string, seatKey: string) {
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    if (await dropSpectator(query, room, loaded.state, seatKey)) await save(room, loaded.version, loaded.state, query);
+  });
+}
+
+/** In the waiting room a player gives up the seat and stays to watch. The host cannot: only they start the game. */
+export async function standRoom(room: string, seatKey: string) {
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    if (loaded.state.phase !== "lobby") throw new Error("Партия уже началась");
+    const rows = await query<{ seat: number }>("select seat from room_seats where code = $1 and seat_key = $2", [room, seatKey]);
+    if (!rows[0]) throw new Error("Вы не за этим столом");
+    if (rows[0].seat === loaded.state.hostSeat) throw new Error("Создатель не может уйти в зрители");
+    const name = loaded.state.seats[rows[0].seat].name;
+    const map = leaveLobby(loaded.state, rows[0].seat);
+    await query("delete from room_seats where code = $1 and seat_key = $2", [room, seatKey]);
+    await remapHumanSeats(query, room, map);
+    await insertSpectator(query, room, loaded.state, seatKey, name);
+    await save(room, loaded.version, loaded.state, query);
+  });
+}
+
 export async function joinRoom(room: string, name: string, viewerSub: string, presentedKey: string) {
   if (presentedKey) {
     const existing = await seatFor(room, presentedKey);
     if (existing !== null) return { seat: existing, seatKey: presentedKey };
   }
-  const seatKey = newSeatKey();
+  // A spectator keeps the same key when they take a seat.
+  const seatKey = presentedKey && await spectatorFor(room, presentedKey) !== null ? presentedKey : newSeatKey();
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       return await withSqlTx(async (query) => {
@@ -231,6 +302,7 @@ export async function joinRoom(room: string, name: string, viewerSub: string, pr
         const open = loaded.state.seats.find((seat) => !seat.filled);
         if (!open) throw new Error("Свободных мест нет");
         fillSeat(loaded.state, open.seat, name, false);
+        await dropSpectator(query, room, loaded.state, seatKey);
         await save(room, loaded.version, loaded.state, query);
         await query(
           "insert into room_seats (code, viewer_sub, seat_key, seat, display_name) values ($1, $2, $3, $4, $5)",
@@ -244,6 +316,42 @@ export async function joinRoom(room: string, name: string, viewerSub: string, pr
     }
   }
   throw new Error("Не удалось занять место");
+}
+
+/** Changes the caller's own name in the waiting room. */
+export async function renameRoom(room: string, seatKey: string, name: string) {
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    // Read under the room lock: a player leaving at the same moment renumbers the seats.
+    const rows = await query<{ seat: number }>("select seat from room_seats where code = $1 and seat_key = $2", [room, seatKey]);
+    if (!rows[0]) throw new Error("Вы не за этим столом");
+    renameSeat(loaded.state, rows[0].seat, name);
+    await query("update room_seats set display_name = $1 where code = $2 and seat_key = $3", [name, room, seatKey]);
+    await save(room, loaded.version, loaded.state, query);
+  });
+}
+
+/** Frees the seat in the waiting room. Once the game has started the seat stays, so the player can return. */
+export async function leaveRoom(room: string, seatKey: string) {
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    if (loaded.state.phase !== "lobby") return;
+    // Read under the room lock: another player leaving at the same moment renumbers the seats.
+    const rows = await query<{ seat: number }>("select seat from room_seats where code = $1 and seat_key = $2", [room, seatKey]);
+    if (!rows[0]) return;
+    const map = leaveLobby(loaded.state, rows[0].seat);
+    await query("delete from room_seats where code = $1 and seat_key = $2", [room, seatKey]);
+    if (!loaded.state.seats.some((seat) => seat.filled && !seat.isBot)) {
+      // Nobody is left to start this table.
+      await ensureHistory(query);
+      await query("delete from room_history where code = $1", [room]);
+      await query("delete from room_spectators where code = $1", [room]);
+      await query("delete from rooms where code = $1", [room]);
+      return;
+    }
+    await remapHumanSeats(query, room, map);
+    await save(room, loaded.version, loaded.state, query);
+  });
 }
 
 export async function startRoom(room: string, seat: number) {
@@ -269,6 +377,15 @@ export async function botsRoom(room: string, seat: number, count: number) {
     if (seat !== loaded.state.hostSeat) throw new Error("Ботов выбирает создатель");
     const map = setLobbyBotCount(loaded.state, count);
     await remapHumanSeats(query, room, map);
+    await save(room, loaded.version, loaded.state, query);
+  });
+}
+
+export async function constructionRoom(room: string, seat: number, on: boolean) {
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    if (seat !== loaded.state.hostSeat) throw new Error("Правила выбирает создатель");
+    setConstructionRule(loaded.state, on);
     await save(room, loaded.version, loaded.state, query);
   });
 }
@@ -334,10 +451,20 @@ export async function undoRoom(room: string, seat: number) {
 
 export async function chatRoom(room: string, seat: number, text: string) {
   if (!text.replace(/\s+/g, " ").trim()) throw new Error("Пустое сообщение");
-  if (!allowChat(room, seat)) throw new Error("Слишком много сообщений. Подождите немного.");
+  if (!allowChat(room, String(seat))) throw new Error("Слишком много сообщений. Подождите немного.");
   await withSqlTx(async (query) => {
     const loaded = await load(room, query, true);
     addChat(loaded.state, seat, text);
+    await save(room, loaded.version, loaded.state, query);
+  });
+}
+
+export async function spectatorChatRoom(room: string, spectatorId: number, text: string) {
+  if (!text.replace(/\s+/g, " ").trim()) throw new Error("Пустое сообщение");
+  if (!allowChat(room, `watch-${spectatorId}`)) throw new Error("Слишком много сообщений. Подождите немного.");
+  await withSqlTx(async (query) => {
+    const loaded = await load(room, query, true);
+    addSpectatorChat(loaded.state, spectatorId, text);
     await save(room, loaded.version, loaded.state, query);
   });
 }
@@ -351,13 +478,13 @@ export async function timerRoom(room: string, seat: number, seconds: number) {
   });
 }
 
-export async function readRoom(room: string, seat: number | null, sinceVersion?: number) {
+export async function readRoom(room: string, seat: number | null, sinceVersion?: number, spectatorId: number | null = null) {
   await expireTurnIfNeeded(room);
   const serverNow = Date.now();
   if (sinceVersion != null) {
     const version = await roomVersion(room);
     if (version == null) throw new HttpError("Комната не найдена", 404);
-    if (version === sinceVersion) return { version, unchanged: true as const, seat, serverNow };
+    if (version === sinceVersion) return { version, unchanged: true as const, seat, spectatorId, serverNow };
   }
   const loaded = await load(room);
   const depth = await historyDepth(room);
@@ -366,6 +493,7 @@ export async function readRoom(room: string, seat: number | null, sinceVersion?:
     unchanged: false as const,
     state: viewFor(loaded.state, seat),
     seat,
+    spectatorId,
     canHostUndo: seat !== null && seat === loaded.state.hostSeat && depth > 0,
     serverNow,
   };

@@ -133,12 +133,27 @@ export function canBuyGood(state: GameState, seat: number, good: string, pay: Pa
   return goodBuyOffers(state, seat, good).some((offer) => offer.cost <= left);
 }
 
-export function produceWithoutGood(player: PlayerState, produce: string[] | undefined, good: string): string[] {
-  return (produce ?? []).filter((tileUid) => {
-    const tile = player.tiles.find((item) => item.uid === tileUid);
-    const output = tile ? INDUSTRY_BY_ID[tile.defId]?.output : undefined;
-    return output !== good;
-  });
+/**
+ * Adds a purchase of one unit, or changes its seller. Own production stays, unless it already covers
+ * every unit of the good: then the purchase takes the place of one of them.
+ */
+export function withPurchase(need: Need, player: PlayerState, pay: PayChoice, good: string, fromSeat: number): PayChoice {
+  const trades = [...(pay.trades ?? [])];
+  const index = trades.findIndex((trade) => trade.good === good);
+  if (index >= 0) {
+    trades[index] = { good, fromSeat };
+    return { ...pay, trades };
+  }
+  trades.push({ good, fromSeat });
+  const produce = [...(pay.produce ?? [])];
+  if ((goodsLeft(need, player, pay)[good] ?? 0) <= 0) {
+    const replaced = produce.map((tileUid) => {
+      const tile = player.tiles.find((item) => item.uid === tileUid);
+      return tile ? INDUSTRY_BY_ID[tile.defId]?.output : undefined;
+    }).lastIndexOf(good);
+    if (replaced >= 0) produce.splice(replaced, 1);
+  }
+  return { ...pay, trades, produce };
 }
 
 export function applyPayDraft(state: GameState, seat: number, need: Need | null, pay: PayChoice): PlayerState {

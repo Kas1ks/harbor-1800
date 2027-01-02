@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { turnLimitLabel } from "@/game/social";
 
-function formatRemain(ms: number) {
-  const total = Math.max(0, Math.ceil(ms / 1000));
+export function formatClock(total: number) {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
@@ -32,28 +31,27 @@ export function TurnTimer({
   expireRef.current = onExpire;
 
   useEffect(() => {
-    if (!active || !limitSec || !startedAt) return;
+    if (!active || !startedAt) return;
     const timer = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(timer);
-  }, [active, limitSec, startedAt]);
+  }, [active, startedAt]);
 
-  const remain = !active || !limitSec || !startedAt
-    ? null
-    : startedAt + limitSec * 1000 - (serverNow + (now - receivedAt));
+  const elapsed = !active || !startedAt ? null : Math.max(0, serverNow + (now - receivedAt) - startedAt);
+  const remain = elapsed === null || !limitSec ? null : limitSec * 1000 - elapsed;
 
   useEffect(() => {
     if (remain !== null && remain <= 0) expireRef.current?.();
   }, [remain]);
 
-  if (!limitSec) return null;
-  if (!active || remain === null) {
-    return <span className="turn-timer idle">Таймер {turnLimitLabel(limitSec)}</span>;
+  if (elapsed === null) {
+    return limitSec ? <span className="turn-timer idle">Таймер {turnLimitLabel(limitSec)}</span> : null;
   }
 
-  const urgent = remain <= 15_000;
+  const urgent = remain !== null && remain <= 15_000;
   return (
     <span className={`turn-timer${urgent ? " urgent" : ""}${mine ? " mine" : ""}`} role="timer" aria-live={urgent ? "assertive" : "off"}>
-      {mine ? "Ваш ход" : "Ход"} · {formatRemain(remain)}
+      {mine ? "Ваш ход" : "Ход"} · {formatClock(Math.floor(elapsed / 1000))}
+      {remain !== null && ` · осталось ${formatClock(Math.max(0, Math.ceil(remain / 1000)))}`}
     </span>
   );
 }

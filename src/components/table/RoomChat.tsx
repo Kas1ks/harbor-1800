@@ -6,14 +6,20 @@ import type { ChatMessage } from "@/game/types";
 
 const CHAT_EMOJI = ["😀", "😂", "👍", "👎", "❤️", "🎉", "👏", "🔥", "⚓", "🚢"];
 
+export function isOwnMessage(message: ChatMessage, seat: number | null, spectatorId: number | null) {
+  return seat !== null ? message.seat === seat : spectatorId !== null && message.spectatorId === spectatorId;
+}
+
 export function RoomChat({
   messages,
   seat,
+  spectatorId = null,
   canSend,
   onSend,
 }: {
   messages: ChatMessage[];
   seat: number | null;
+  spectatorId?: number | null;
   canSend: boolean;
   onSend: (text: string) => Promise<boolean>;
 }) {
@@ -47,8 +53,8 @@ export function RoomChat({
       <div className="room-chat-list" ref={listRef} aria-live="polite">
         {messages.length === 0 && <p className="room-chat-empty">Пока тихо. Напишите первое сообщение.</p>}
         {messages.map((message) => (
-          <div key={message.id} className={`room-chat-line${message.seat === seat ? " mine" : ""}`}>
-            <b>{message.name}</b>
+          <div key={message.id} className={`room-chat-line${isOwnMessage(message, seat, spectatorId) ? " mine" : ""}`}>
+            <b>{message.name}{message.spectatorId != null && " (зритель)"}</b>
             <span>{message.text}</span>
           </div>
         ))}
@@ -82,7 +88,7 @@ export function RoomChat({
           </div>
         </form>
       ) : (
-        <p className="room-chat-empty">Займите место, чтобы писать в чат.</p>
+        <p className="room-chat-empty">Займите место или войдите зрителем, чтобы писать в чат.</p>
       )}
     </div>
   );

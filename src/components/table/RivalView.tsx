@@ -3,7 +3,6 @@
 import { FestivalFx } from "@/components/table/festivalFx";
 import { IslandBoard } from "@/components/table/IslandBoard";
 import { PlayerSide } from "@/components/table/PlayerSide";
-import { fleetStrength } from "@/components/table/RivalStrip";
 import { hiddenHandDeck } from "@/game/data";
 import type { DeckId, PlayerState } from "@/game/types";
 
@@ -27,17 +26,18 @@ export function RivalView({
 }: {
   player: PlayerState;
   theirTurn: boolean;
-  onClose: () => void;
+  /** Absent when the island is part of the page (spectators) rather than a popup. */
+  onClose?: () => void;
   festivalTitle?: string;
 }) {
   return (
-    <div className={`rival-view${festivalTitle ? " festival-cheer" : ""}`} role="dialog" aria-modal="true" aria-label={`Остров ${player.name}`}>
+    <div className={`rival-view${festivalTitle ? " festival-cheer" : ""}`} role={onClose ? "dialog" : undefined} aria-modal={onClose ? true : undefined} aria-label={`Остров ${player.name}`}>
       <div className="rival-view-head">
         <div>
           <h2>Остров: {player.name}</h2>
           {theirTurn && <span className="rival-turn">сейчас ходит</span>}
         </div>
-        <button type="button" className="rival-back" onClick={onClose}>Вернуться к своему столу</button>
+        {onClose && <button type="button" className="rival-back" onClick={onClose}>Вернуться к своему столу</button>}
       </div>
       <div className="rival-view-body">
         <div className="rival-view-island panel">
@@ -45,7 +45,6 @@ export function RivalView({
           <IslandBoard player={player} readOnly />
         </div>
         <div className="rival-view-side panel">
-          <p className="rival-fleet">флот {fleetStrength(player)}</p>
           <PlayerSide player={player} placedTokensOnly={false} />
           <h3>Рука</h3>
           <div className="rival-hand-backs" aria-label={`Скрытая рука: ${player.hand.length}`}>

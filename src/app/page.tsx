@@ -208,7 +208,7 @@ export default function HomePage() {
     }
   }
 
-  async function join(event?: FormEvent) {
+  async function join(event?: FormEvent, watch = false) {
     event?.preventDefault();
     if (busy) return;
     const room = code.trim().toUpperCase();
@@ -223,11 +223,11 @@ export default function HomePage() {
       const res = await fetch(`/api/rooms/${room}`, {
         method: "POST",
         headers: { "content-type": "application/json", ...roomAuthHeaders(existingKey) },
-        body: JSON.stringify({ type: "join", name, seatKey: existingKey || undefined }),
+        body: JSON.stringify({ type: watch ? "watch" : "join", name, seatKey: existingKey || undefined }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error ?? "Не удалось войти");
+        setError(data.error === "Свободных мест нет" ? "Свободных мест нет. Можно войти зрителем." : data.error ?? "Не удалось войти");
         return;
       }
       localStorage.setItem(`seat-${room}`, data.seatKey);
@@ -280,6 +280,9 @@ export default function HomePage() {
             />
             <button type="submit" className="lobby-join-go" disabled={busy} aria-label="Войти в комнату">
               <span aria-hidden="true">›</span>
+            </button>
+            <button type="button" className="lobby-join-watch" disabled={busy} onClick={() => void join(undefined, true)}>
+              Смотреть как зритель
             </button>
           </form>
 

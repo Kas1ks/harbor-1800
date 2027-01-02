@@ -1,5 +1,5 @@
-import { chooseBotAction, runBots } from "./bot";
-import { CARD_BY_ID } from "./data";
+import { chooseBotAction, runBots, withConstruction } from "./bot";
+import { CARD_BY_ID, INDUSTRIES, PRINTED } from "./data";
 import { applyAction, createLobby, fillSeat, startGame } from "./engine";
 import type { GameState, PlayerState } from "./types";
 import { assert, finish } from "./assert";
@@ -242,6 +242,24 @@ const replaceState = fresh(54);
   const action = chooseBotAction(replaceState);
   assert(!(action.type === "expandShips" && action.ships[0]?.shipId === "trade1" && action.removeUid), "бот не меняет торговый корабль на такой же");
 }
+
+function lastShop(rule: boolean, rivalTrade: number) {
+  const state = fresh(49);
+  state.constructionRule = rule;
+  const shop = INDUSTRIES.find((item) => !item.printed && !item.costCubes && item.cost.length > 0 && !PRINTED.some((printed) => printed.output === item.output))!;
+  playerOf(state).freeGoods = [...shop.cost];
+  const rival = state.players[1];
+  rival.bonusTrade = rivalTrade;
+  for (const tile of rival.tiles) if (tile.shipKind === "trade") tile.tokens = 0;
+  return withConstruction(state, { type: "expandIndustry", industryId: shop.id, cellId: "h-coast-1", pay: {} });
+}
+
+const closing = lastShop(true, 9);
+assert(closing.type === "expandIndustry" && closing.construction === true, "бот закрывает здание, если соперник мог бы купить");
+const noBuyer = lastShop(true, 0);
+assert(noBuyer.type === "expandIndustry" && !noBuyer.construction, "без покупателя бот жетон не кладёт");
+const ruleOff = lastShop(false, 9);
+assert(ruleOff.type === "expandIndustry" && !ruleOff.construction, "при выключенном правиле бот жетон не кладёт");
 
 const played = applyAction(fresh(48), 0, { type: "festival" });
 assert(played.acted, "контрольный ход движка проходит");

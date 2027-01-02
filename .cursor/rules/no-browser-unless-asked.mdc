@@ -1,0 +1,12 @@
+---
+description: Do not open or test in the browser unless the user explicitly asks
+alwaysApply: true
+---
+
+# Browser only on request
+
+Do not open, automate, screenshot, or verify in the browser unless the user explicitly asks.
+
+After UI, layout, styling, routing, client-state, or gameplay changes, verify with tests, reading the code, or a local run. Use the browser only after a clear request such as "проверь в браузере", "открой в браузере", or "test in the browser".
+
+If visual confirmation would help and the user did not ask for the browser, say what was not checked and wait.

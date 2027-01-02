@@ -149,6 +149,7 @@ export function parseGameAction(raw: unknown): GameAction {
         cellId: asString(raw.cellId, "клетка"),
         pay: parsePay(raw.pay),
         removeUid: raw.removeUid == null ? undefined : asString(raw.removeUid, "жетон"),
+        construction: raw.construction === true,
       };
     case "expandShipyard":
       return {

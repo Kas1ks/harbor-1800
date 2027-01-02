@@ -273,7 +273,7 @@ function CellFace({ tile, pay, upgrade, recall }: { tile: PlacedTile; pay?: PayP
   const ship = SHIP_BY_ID[tile.defId];
   if (industry) {
     const interactive = pay || upgrade || recall;
-    return (
+    const face = (
       <IndustryTile
         industry={industry}
         side="production"
@@ -289,6 +289,13 @@ function CellFace({ tile, pay, upgrade, recall }: { tile: PlacedTile; pay?: PayP
         workplaceClass={interactive ? (index) => workplaceMeta(pay, upgrade, recall, tile, index).className : undefined}
         workplaceTitle={interactive ? (index) => workplaceMeta(pay, upgrade, recall, tile, index).title : undefined}
       />
+    );
+    if (!tile.underConstruction) return face;
+    return (
+      <>
+        {face}
+        <span className="construction-token" title="Стройка: другие игроки не могут покупать здесь">Стройка</span>
+      </>
     );
   }
   return (
@@ -342,7 +349,7 @@ function IslandRow({
         {cells.map((item) => {
           const tile = player.tiles.find((placed) => placed.uid === item.tileUid);
           const terrain = kindLabel(item.kind);
-          const tip = tile ? `${tileName(tile)} · ${terrain}` : terrain;
+          const tip = tile ? `${tileName(tile)} · ${terrain}${tile.underConstruction ? " · Стройка" : ""}` : terrain;
           const selected = canSelect && (selectedCell === item.id || selectedCells.includes(item.id));
           const body = tile ? <CellFace tile={tile} pay={pay} upgrade={upgrade} recall={recall} /> : <span className="cell-kind">{terrain}</span>;
           const industry = tile ? INDUSTRY_BY_ID[tile.defId] : undefined;

@@ -153,6 +153,8 @@ export interface PlacedTile {
   shipKind?: "trade" | "explore";
   tokens?: number;
   strength?: number;
+  /** House rule: a «Стройка» token closes this building to other players until the owner's next turn. */
+  underConstruction?: boolean;
 }
 
 export interface PlayedCard {
@@ -168,6 +170,8 @@ export interface PlayerState {
   seat: number;
   name: string;
   isBot: boolean;
+  /** Total time of finished turns. Absent in rooms saved before it was counted. */
+  timeMs?: number;
   gold: number;
   home: Record<Tier, number>;
   exhausted: Record<Tier, number>;
@@ -202,9 +206,17 @@ export interface TradeSale {
   gold: number;
 }
 
+/** Watches the table without a seat. The key that proves it is kept outside the state. */
+export interface Spectator {
+  id: number;
+  name: string;
+}
+
 export interface ChatMessage {
   id: number;
+  /** -1 for a spectator or a player who left the room. */
   seat: number;
+  spectatorId?: number;
   name: string;
   text: string;
   at: number;
@@ -241,7 +253,12 @@ export interface GameState {
   log: string[];
   chat: ChatMessage[];
   chatSeq: number;
+  /** Absent in rooms saved before spectators existed. */
+  spectators?: Spectator[];
+  spectatorSeq?: number;
   turnLimitSec: number;
+  /** House rule «Стройка». Absent in rooms saved before the rule existed. */
+  constructionRule?: boolean;
   turnStartedAt: number | null;
   /** Last time the table moved; used to let players skip someone who left. */
   waitingSince?: number;
@@ -283,7 +300,7 @@ export type GameAction =
   | { type: "activate"; cardUid: string; choice?: EffectChoice }
   | { type: "hire"; tiers: Tier[]; pay: PayChoice }
   | { type: "upgrade"; steps: { tier: Tier; from?: "home" | string }[]; pay: PayChoice }
-  | { type: "expandIndustry"; industryId: string; cellId: string; pay: PayChoice; removeUid?: string }
+  | { type: "expandIndustry"; industryId: string; cellId: string; pay: PayChoice; removeUid?: string; construction?: boolean }
   | { type: "expandShipyard"; shipyardId: string; cellId: string; pay: PayChoice; removeUid?: string }
   | { type: "expandShips"; ships: { shipId: string; cellId: string }[]; pay: PayChoice; removeUid?: string }
   | { type: "oldWorld"; pay: PayChoice; place?: OldWorldPlace }

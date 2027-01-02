@@ -49,7 +49,7 @@ import type {
   Tier,
 } from "./types";
 import { TIER_LABEL, TIERS } from "./types";
-import type { ChatMessage } from "./types";
+import type { ChatMessage, Spectator } from "./types";
 import { ABSENT_AFTER_MS, CHAT_HISTORY_LIMIT, CHAT_TEXT_LIMIT, DEFAULT_TURN_LIMIT_SEC, TURN_LIMITS } from "./social";
 import { NEXT_TIER as NEXT, planUpgrades, type UpgradeStep } from "./upgrade";
 
@@ -340,19 +340,45 @@ function seatName(state: GameState, seat: number) {
 export function addChat(state: GameState, seat: number, text: string, now = Date.now()): ChatMessage {
   ensureSocial(state);
   if (!state.seats[seat]?.filled) throw new Error("Писать в чат могут только игроки за столом");
+  return pushChat(state, { seat, name: seatName(state, seat) }, text, now);
+}
+
+function pushChat(state: GameState, author: Pick<ChatMessage, "seat" | "spectatorId" | "name">, text: string, now: number): ChatMessage {
+  ensureSocial(state);
   const cleaned = text.replace(/\s+/g, " ").trim().slice(0, CHAT_TEXT_LIMIT);
   if (!cleaned) throw new Error("Пустое сообщение");
   state.chatSeq += 1;
   const message: ChatMessage = {
     id: state.chatSeq,
-    seat,
-    name: seatName(state, seat),
+    ...author,
     text: cleaned,
     at: now,
   };
   state.chat.push(message);
   if (state.chat.length > CHAT_HISTORY_LIMIT) state.chat.shift();
   return message;
+}
+
+export const SPECTATOR_LIMIT = 20;
+
+export function addSpectator(state: GameState, name: string): Spectator {
+  const list = (state.spectators ??= []);
+  if (list.length >= SPECTATOR_LIMIT) throw new Error("Зрителей уже слишком много");
+  state.spectatorSeq = (state.spectatorSeq ?? 0) + 1;
+  const spectator = { id: state.spectatorSeq, name: name.trim() || "Зритель" };
+  list.push(spectator);
+  note(state, `${spectator.name} смотрит партию`);
+  return spectator;
+}
+
+export function removeSpectator(state: GameState, id: number) {
+  state.spectators = (state.spectators ?? []).filter((item) => item.id !== id);
+}
+
+export function addSpectatorChat(state: GameState, id: number, text: string, now = Date.now()): ChatMessage {
+  const spectator = state.spectators?.find((item) => item.id === id);
+  if (!spectator) throw new Error("Вы не за этим столом");
+  return pushChat(state, { seat: -1, spectatorId: id, name: spectator.name }, text, now);
 }
 
 export function setTurnLimit(state: GameState, seconds: number) {
@@ -362,6 +388,13 @@ export function setTurnLimit(state: GameState, seconds: number) {
   if (state.turnLimitSec === seconds) return;
   state.turnLimitSec = seconds;
   note(state, seconds ? `Таймер хода: ${seconds} с` : "Таймер хода выключен");
+}
+
+export function setConstructionRule(state: GameState, on: boolean) {
+  if (state.phase !== "lobby") throw new Error("Правила можно выбрать до начала партии");
+  if (!!state.constructionRule === on) return;
+  state.constructionRule = on;
+  note(state, on ? "Правило «Стройка» включено" : "Правило «Стройка» выключено");
 }
 
 export function turnExpired(state: GameState, now = Date.now()): boolean {
@@ -441,6 +474,15 @@ export function fillSeat(state: GameState, seat: number, name: string, isBot: bo
   note(state, `${name} занимает место ${seat + 1}`);
 }
 
+export function renameSeat(state: GameState, seat: number, name: string) {
+  if (state.phase !== "lobby") throw new Error("Партия уже началась");
+  const current = state.seats[seat];
+  if (!current?.filled || current.isBot) throw new Error("Это место не занято игроком");
+  if (current.name === name) return;
+  state.seats[seat] = { ...current, name };
+  note(state, `${current.name} меняет имя на ${name}`);
+}
+
 export function lobbyHumanSeats(state: GameState) {
   return state.seats.filter((seat) => seat.filled && !seat.isBot);
 }
@@ -490,6 +532,32 @@ export function setLobbyBotCount(state: GameState, count: number): Map<number, n
     }));
   }
   note(state, count ? `Ботов за столом: ${count}` : "Партия без ботов");
+  return map;
+}
+
+/**
+ * Frees a player's seat in the waiting room. The rest move up, because a game cannot start with a gap.
+ * Returns the new seat number of every player who stays.
+ */
+export function leaveLobby(state: GameState, seat: number): Map<number, number> {
+  if (state.phase !== "lobby") throw new Error("Партия уже началась");
+  const leaving = state.seats[seat];
+  if (!leaving?.filled || leaving.isBot) throw new Error("Это место не занято игроком");
+  const staying = state.seats.filter((item) => item.filled && item.seat !== seat);
+  // Humans go first, so the seat number of a new host is always 0.
+  const ordered = [...staying.filter((item) => !item.isBot), ...staying.filter((item) => item.isBot)];
+  const map = new Map<number, number>();
+  ordered.forEach((item, index) => map.set(item.seat, index));
+  state.seats = state.seats.map((_, index) => {
+    const item = ordered[index];
+    return item ? { ...item, seat: index } : { seat: index, name: "", isBot: false, filled: false };
+  });
+  state.hostSeat = map.get(state.hostSeat) ?? 0;
+  if (Array.isArray(state.chat)) {
+    // Old messages of the departed player must not pass to whoever takes the number next.
+    state.chat = state.chat.map((message) => ({ ...message, seat: map.get(message.seat) ?? -1 }));
+  }
+  note(state, `${leaving.name} выходит из комнаты`);
   return map;
 }
 
@@ -632,8 +700,9 @@ function beginTurn(state: GameState) {
   state.removedTileThisExpand = false;
   state.turnHistory = [];
   state.canUndo = false;
+  for (const tile of state.players[state.current]?.tiles ?? []) delete tile.underConstruction;
   ensureSocial(state);
-  state.turnStartedAt = state.phase === "playing" && state.turnLimitSec > 0 ? Date.now() : null;
+  state.turnStartedAt = state.phase === "playing" ? Date.now() : null;
   state.waitingSince = Date.now();
 }
 
@@ -772,7 +841,7 @@ function producers(state: GameState, good: GoodId, exceptSeat: number): { seat: 
   for (const other of state.players) {
     if (other.seat === exceptSeat) continue;
     for (const tile of placedTiles(other)) {
-      if (tile.kind !== "industry") continue;
+      if (tile.kind !== "industry" || tile.underConstruction) continue;
       const def = INDUSTRY_BY_ID[tile.defId];
       if (def.output === good) found.push({ seat: other.seat, tier: def.worker, cost: TRADE_COST[def.worker] });
     }
@@ -1157,7 +1226,17 @@ function finishMain(state: GameState) {
   state.removedTileThisExpand = false;
 }
 
+/** Adds the running turn to its player's total and stops the clock. */
+export function bankTurnTime(state: GameState, now = Date.now()) {
+  const current = state.players[state.current];
+  if (current && typeof state.turnStartedAt === "number") {
+    current.timeMs = (current.timeMs ?? 0) + Math.max(0, now - state.turnStartedAt);
+  }
+  state.turnStartedAt = null;
+}
+
 function endTurn(state: GameState) {
+  bankTurnTime(state);
   if (state.endTriggeredBy !== null) {
     state.turnsLeftInRound -= 1;
     if (state.turnsLeftInRound <= 0) {
@@ -1571,12 +1650,15 @@ function expandIndustry(state: GameState, p: PlayerState, action: Extract<GameAc
   if (!def || def.printed) throw new Error("Нет такой промышленности");
   if ((state.supply.industries[def.id] ?? 0) <= 0) throw new Error("Этот жетон закончился");
   if (hasIndustry(p, def.id)) throw new Error("Такая промышленность уже есть");
+  if (action.construction && !state.constructionRule) throw new Error("Правило «Стройка» выключено");
   const cell = cellOf(p, action.cellId);
   if (cell.kind === "sea") throw new Error("Промышленность ставится на сушу");
   applyPayment(state, p.seat, { goods: def.cost, cubes: def.costCubes ?? {}, trade: 0, explore: 0, gold: 0 }, action.pay, false);
   state.supply.industries[def.id] -= 1;
-  placeOver(state, p, cell, industryTile(state, def.id, false));
-  note(state, `${p.name} строит ${def.name}`);
+  const tile = industryTile(state, def.id, false);
+  if (action.construction) tile.underConstruction = true;
+  placeOver(state, p, cell, tile);
+  note(state, `${p.name} строит ${def.name}${action.construction ? " и кладёт жетон «Стройка»" : ""}`);
 }
 
 function expandShipyard(state: GameState, p: PlayerState, action: Extract<GameAction, { type: "expandShipyard" }>) {
